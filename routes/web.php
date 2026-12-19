@@ -1,0 +1,24 @@
+<?php
+
+use App\Http\Controllers\AkunController;
+use App\Http\Controllers\AuthController;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', fn () => redirect()->route('login'));
+
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middleware('guest');
+Route::post('/login', [AuthController::class, 'login'])->middleware('guest');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/dashboard', function () {
+        return Auth::user()->id_role == 1
+            ? view('dashboard.admin')
+            : view('dashboard.siswa');
+    })->name('dashboard');
+
+    Route::middleware('admin')->group(function () {
+        Route::resource('akun', AkunController::class)->except(['show']);
+    });
+});
