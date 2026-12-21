@@ -108,8 +108,8 @@
 
             @if (auth()->user()->id_role == 1)
                 <div class="menu-title">Data Master</div>
-                <a href="#"><i class="ti ti-building"></i> Instansi</a>
-                <a href="#"><i class="ti ti-users"></i> Siswa</a>
+                <a href="{{ route('instansi.index') }}" class="{{ request()->routeIs('instansi.*') ? 'active' : '' }}"><i class="ti ti-building"></i> Instansi</a>
+                <a href="{{ route('siswa.index') }}" class="{{ request()->routeIs('siswa.*') ? 'active' : '' }}"><i class="ti ti-users"></i> Siswa</a>
                 <a href="#"><i class="ti ti-users-group"></i> Group Jadwal</a>
                 <a href="#"><i class="ti ti-calendar-time"></i> Jadwal</a>
                 <a href="#"><i class="ti ti-calendar-event"></i> Hari Libur</a>
