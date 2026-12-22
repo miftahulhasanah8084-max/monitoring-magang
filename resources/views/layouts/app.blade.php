@@ -110,9 +110,9 @@
                 <div class="menu-title">Data Master</div>
                 <a href="{{ route('instansi.index') }}" class="{{ request()->routeIs('instansi.*') ? 'active' : '' }}"><i class="ti ti-building"></i> Instansi</a>
                 <a href="{{ route('siswa.index') }}" class="{{ request()->routeIs('siswa.*') ? 'active' : '' }}"><i class="ti ti-users"></i> Siswa</a>
-                <a href="#"><i class="ti ti-users-group"></i> Group Jadwal</a>
-                <a href="#"><i class="ti ti-calendar-time"></i> Jadwal</a>
-                <a href="#"><i class="ti ti-calendar-event"></i> Hari Libur</a>
+                <a href="{{ route('group-jadwal.index') }}" class="{{ request()->routeIs('group-jadwal.*') ? 'active' : '' }}"><i class="ti ti-users-group"></i> Group Jadwal</a>
+                <a href="{{ route('jadwal.index') }}" class="{{ request()->routeIs('jadwal.*') ? 'active' : '' }}"><i class="ti ti-calendar-time"></i> Jadwal</a>
+                <a href="{{ route('hari-libur.index') }}" class="{{ request()->routeIs('hari-libur.*') ? 'active' : '' }}"><i class="ti ti-calendar-event"></i> Hari Libur</a>
                 <div class="menu-title">Pengguna</div>
                 <a href="{{ route('akun.index') }}" class="{{ request()->routeIs('akun.*') ? 'active' : '' }}"><i class="ti ti-user"></i> Akun</a>
             @else
