@@ -2,7 +2,10 @@
 
 use App\Http\Controllers\AkunController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\GroupJadwalController;
+use App\Http\Controllers\HariLiburController;
 use App\Http\Controllers\InstansiController;
+use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\SiswaController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -24,5 +27,8 @@ Route::middleware('auth')->group(function () {
         Route::resource('akun', AkunController::class)->except(['show']);
         Route::resource('instansi', InstansiController::class)->except(['show']);
         Route::resource('siswa', SiswaController::class)->except(['show']);
+        Route::resource('group-jadwal', GroupJadwalController::class)->except(['show', 'create', 'edit']);
+        Route::resource('jadwal', JadwalController::class)->except(['show', 'create', 'edit']);
+        Route::resource('hari-libur', HariLiburController::class)->except(['show', 'create', 'edit']);
     });
 });
