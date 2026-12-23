@@ -6,10 +6,10 @@
 
 @section('isi')
     @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
+        <div class="alert alert-success"><span class="alert-icon"><i class="ti ti-circle-check"></i></span><span>{{ session('success') }}</span></div>
     @endif
     @if (session('error'))
-        <div class="alert alert-error">{{ session('error') }}</div>
+        <div class="alert alert-error"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span>{{ session('error') }}</span></div>
     @endif
 
     <div id="gjToast" class="toast" hidden></div>
@@ -133,8 +133,16 @@
                 document.getElementById('f_nama').focus();
             }
             function closeModal() { modal.hidden = true; editId = null; errorsBox.hidden = true; errorsBox.innerHTML = ''; }
-            function showErrors(errors) { errorsBox.innerHTML = '<ul>' + Object.values(errors || {}).flat().map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul>'; errorsBox.hidden = false; }
-            function toast(message, type) { const el = document.getElementById('gjToast'); el.textContent = message; el.className = 'toast toast-' + (type || 'success'); el.hidden = false; setTimeout(function () { el.hidden = true; }, 3200); }
+            function showErrors(errors) { errorsBox.innerHTML = '<span class="alert-icon"><i class="ti ti-alert-circle"></i></span><div><strong>Periksa kembali:</strong><ul>' + Object.values(errors || {}).flat().map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul></div>'; errorsBox.hidden = false; }
+            function toast(message, type) {
+                const el = document.getElementById('gjToast');
+                const ok = type !== 'error';
+                el.className = 'toast toast-' + (ok ? 'success' : 'error');
+                el.innerHTML = '<span class="toast-icon"><i class="ti ' + (ok ? 'ti-circle-check' : 'ti-alert-circle') + '"></i></span><span class="toast-msg"></span>';
+                el.querySelector('.toast-msg').textContent = message;
+                el.hidden = false; clearTimeout(el._t);
+                el._t = setTimeout(function () { el.hidden = true; }, 3200);
+            }
             async function refreshTable() { const res = await fetch(baseUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }); const html = await res.text(); const doc = new DOMParser().parseFromString(html, 'text/html'); const fresh = doc.querySelector('#gj-table tbody'); if (fresh) tbody.innerHTML = fresh.innerHTML; }
 
             document.getElementById('btnTambahGJ').addEventListener('click', function () { openModal('create'); });
@@ -147,11 +155,13 @@
                 if (editBtn) { openModal('edit', editBtn); return; }
                 const delBtn = e.target.closest('.btn-delete');
                 if (delBtn) {
-                    if (!confirm('Hapus group "' + delBtn.dataset.nama + '"?')) return;
-                    fetch(baseUrl + '/' + delBtn.dataset.id, { method: 'DELETE', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf } })
-                    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-                    .then(function (r) { if (!r.ok || !r.data.success) { toast(r.data.message || 'Gagal menghapus.', 'error'); return; } toast(r.data.message); refreshTable(); })
-                    .catch(function () { toast('Gagal menghapus group jadwal.', 'error'); });
+                    konfirmasi('Hapus group "' + delBtn.dataset.nama + '"?', { ya: 'Ya, hapus' }).then(function (ok) {
+                        if (!ok) return;
+                        fetch(baseUrl + '/' + delBtn.dataset.id, { method: 'DELETE', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf } })
+                        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+                        .then(function (r) { if (!r.ok || !r.data.success) { toast(r.data.message || 'Gagal menghapus.', 'error'); return; } toast(r.data.message); refreshTable(); })
+                        .catch(function () { toast('Gagal menghapus group jadwal.', 'error'); });
+                    });
                 }
             });
 

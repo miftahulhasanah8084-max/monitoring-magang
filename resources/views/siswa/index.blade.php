@@ -6,10 +6,10 @@
 
 @section('isi')
     @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
+        <div class="alert alert-success"><span class="alert-icon"><i class="ti ti-circle-check"></i></span><span>{{ session('success') }}</span></div>
     @endif
     @if (session('error'))
-        <div class="alert alert-error">{{ session('error') }}</div>
+        <div class="alert alert-error"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span>{{ session('error') }}</span></div>
     @endif
 
     <div id="siswaToast" class="toast" hidden></div>
@@ -20,6 +20,32 @@
             <button type="button" class="btn btn-primary" id="btnTambahSiswa">
                 <i class="ti ti-plus"></i> Tambah Siswa
             </button>
+        </div>
+
+        <div class="filter-bar">
+            <div class="filter-field filter-search">
+                <label for="filterQ"><i class="ti ti-search"></i> Cari nama / NIS / instansi</label>
+                <input type="search" id="filterQ" value="{{ $filters['q'] }}" placeholder="Ketik nama siswa, NIS, atau instansi...">
+            </div>
+            <div class="filter-field">
+                <label for="filterInstansi">Instansi</label>
+                <select id="filterInstansi">
+                    <option value="">Semua instansi</option>
+                    @foreach ($instansi as $i)
+                        <option value="{{ $i->id_instansi }}" @selected($filters['id_instansi'] == $i->id_instansi)>{{ $i->nama_instansi }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="filterStatus">Status</label>
+                <select id="filterStatus">
+                    <option value="">Semua status</option>
+                    <option value="1" @selected($filters['status'] === '1')>Aktif</option>
+                    <option value="0" @selected($filters['status'] === '0')>Nonaktif</option>
+                </select>
+            </div>
+            <button type="button" class="btn btn-secondary" id="btnResetFilter"><i class="ti ti-refresh"></i> Reset</button>
+            <span class="filter-info" id="filterInfo">{{ $siswa->count() }} data</span>
         </div>
 
         <div class="table-wrap">
@@ -194,21 +220,53 @@
 
             function closeModal() { modal.hidden = true; editId = null; clearErrors(); }
             function showErrors(errors) {
-                errorsBox.innerHTML = '<ul>' + Object.values(errors || {}).flat().map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul>';
+                errorsBox.innerHTML = '<span class="alert-icon"><i class="ti ti-alert-circle"></i></span><div><strong>Periksa kembali:</strong><ul>' + Object.values(errors || {}).flat().map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul></div>';
                 errorsBox.hidden = false;
             }
             function toast(message, type) {
                 const el = document.getElementById('siswaToast');
-                el.textContent = message; el.className = 'toast toast-' + (type || 'success'); el.hidden = false;
-                setTimeout(function () { el.hidden = true; }, 3200);
+                const ok = type !== 'error';
+                el.className = 'toast toast-' + (ok ? 'success' : 'error');
+                el.innerHTML = '<span class="toast-icon"><i class="ti ' + (ok ? 'ti-circle-check' : 'ti-alert-circle') + '"></i></span><span class="toast-msg"></span>';
+                el.querySelector('.toast-msg').textContent = message;
+                el.hidden = false; clearTimeout(el._t);
+                el._t = setTimeout(function () { el.hidden = true; }, 3200);
             }
+            const filterQ = document.getElementById('filterQ');
+            const filterInstansi = document.getElementById('filterInstansi');
+            const filterStatus = document.getElementById('filterStatus');
+            const filterInfo = document.getElementById('filterInfo');
+            let filterTimer = null;
+
+            function filterParams() {
+                const p = new URLSearchParams();
+                if (filterQ.value.trim()) p.set('q', filterQ.value.trim());
+                if (filterInstansi.value) p.set('id_instansi', filterInstansi.value);
+                if (filterStatus.value) p.set('status', filterStatus.value);
+                return p;
+            }
+
             async function refreshTable() {
-                const res = await fetch(baseUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const qs = filterParams().toString();
+                const res = await fetch(baseUrl + (qs ? '?' + qs : ''), { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
                 const html = await res.text();
                 const doc = new DOMParser().parseFromString(html, 'text/html');
                 const fresh = doc.querySelector('#siswa-table tbody');
                 if (fresh) tbody.innerHTML = fresh.innerHTML;
+                const count = doc.getElementById('filterInfo');
+                if (count) filterInfo.textContent = count.textContent;
             }
+
+            filterQ.addEventListener('input', function () {
+                clearTimeout(filterTimer);
+                filterTimer = setTimeout(refreshTable, 300);
+            });
+            filterInstansi.addEventListener('change', refreshTable);
+            filterStatus.addEventListener('change', refreshTable);
+            document.getElementById('btnResetFilter').addEventListener('click', function () {
+                filterQ.value = ''; filterInstansi.value = ''; filterStatus.value = '';
+                refreshTable();
+            });
 
             document.getElementById('btnTambahSiswa').addEventListener('click', function () { openModal('create'); });
             document.getElementById('btnTutupModal').addEventListener('click', closeModal);
@@ -220,17 +278,19 @@
                 if (editBtn) { openModal('edit', editBtn); return; }
                 const delBtn = e.target.closest('.btn-delete');
                 if (delBtn) {
-                    if (!confirm('Nonaktifkan siswa "' + delBtn.dataset.nama + '"?')) return;
-                    fetch(baseUrl + '/' + delBtn.dataset.id, {
-                        method: 'DELETE',
-                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }
-                    })
-                    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-                    .then(function (r) {
-                        if (!r.ok || !r.data.success) { toast(r.data.message || 'Gagal.', 'error'); return; }
-                        toast(r.data.message); refreshTable();
-                    })
-                    .catch(function () { toast('Gagal menonaktifkan siswa.', 'error'); });
+                    konfirmasi('Nonaktifkan siswa "' + delBtn.dataset.nama + '"?', { ya: 'Ya, nonaktifkan' }).then(function (ok) {
+                        if (!ok) return;
+                        fetch(baseUrl + '/' + delBtn.dataset.id, {
+                            method: 'DELETE',
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }
+                        })
+                        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+                        .then(function (r) {
+                            if (!r.ok || !r.data.success) { toast(r.data.message || 'Gagal.', 'error'); return; }
+                            toast(r.data.message); refreshTable();
+                        })
+                        .catch(function () { toast('Gagal menonaktifkan siswa.', 'error'); });
+                    });
                 }
             });
 

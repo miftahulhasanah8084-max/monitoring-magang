@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Data\HariLiburNasional;
 use App\Models\HariLibur;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,45 @@ class HariLiburController extends Controller
     {
         return view('hari-libur.index', [
             'libur' => HariLibur::orderBy('tanggal', 'desc')->get(),
+            'kalenderLibur' => HariLiburNasional::semua(),
+            'tahunTersedia' => HariLiburNasional::tahunTersedia(),
+        ]);
+    }
+
+    /** Simpan seluruh tanggal merah tahun tertentu yang belum tercatat. */
+    public function simpanSemua(Request $request)
+    {
+        $data = $request->validate([
+            'tahun' => ['required', 'integer', Rule::in(HariLiburNasional::tahunTersedia())],
+        ]);
+
+        $katalog = HariLiburNasional::untukTahun((int) $data['tahun']);
+        $sudah = HariLibur::whereIn('tanggal', array_column($katalog, 'tanggal'))->pluck('tanggal')->map(fn ($t) => $t->format('Y-m-d'))->all();
+
+        $ditambahkan = 0;
+        foreach ($katalog as $item) {
+            if (in_array($item['tanggal'], $sudah, true)) {
+                continue;
+            }
+            HariLibur::create([
+                'tanggal' => $item['tanggal'],
+                'keterangan' => $item['keterangan'],
+                'created_by' => auth()->id(),
+                'updated_by' => auth()->id(),
+            ]);
+            $ditambahkan++;
+        }
+
+        $dilewati = count($katalog) - $ditambahkan;
+        $pesan = $ditambahkan > 0
+            ? "Berhasil menyimpan {$ditambahkan} tanggal merah tahun {$data['tahun']}." . ($dilewati ? " ({$dilewati} sudah tercatat)" : '')
+            : "Semua tanggal merah tahun {$data['tahun']} sudah tercatat.";
+
+        return response()->json([
+            'success' => true,
+            'message' => $pesan,
+            'ditambahkan' => $ditambahkan,
+            'dilewati' => $dilewati,
         ]);
     }
 

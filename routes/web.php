@@ -18,9 +18,15 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middl
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', function () {
-        return Auth::user()->id_role == 1
-            ? view('dashboard.admin')
-            : view('dashboard.siswa');
+        $user = Auth::user();
+
+        return match ((int) $user->id_role) {
+            1 => view('dashboard.admin'),
+            2 => view('dashboard.siswa'),
+            3 => view('dashboard.pembimbing'),
+            4 => view('dashboard.guru'),
+            default => view('dashboard.siswa'),
+        };
     })->name('dashboard');
 
     Route::middleware('admin')->group(function () {
@@ -29,6 +35,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('siswa', SiswaController::class)->except(['show']);
         Route::resource('group-jadwal', GroupJadwalController::class)->except(['show', 'create', 'edit']);
         Route::resource('jadwal', JadwalController::class)->except(['show', 'create', 'edit']);
+        Route::post('hari-libur/simpan-semua', [HariLiburController::class, 'simpanSemua'])->name('hari-libur.simpan-semua');
         Route::resource('hari-libur', HariLiburController::class)->except(['show', 'create', 'edit']);
     });
 });

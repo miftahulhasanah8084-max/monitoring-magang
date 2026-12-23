@@ -6,10 +6,10 @@
 
 @section('isi')
     @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
+        <div class="alert alert-success"><span class="alert-icon"><i class="ti ti-circle-check"></i></span><span>{{ session('success') }}</span></div>
     @endif
     @if (session('error'))
-        <div class="alert alert-error">{{ session('error') }}</div>
+        <div class="alert alert-error"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span>{{ session('error') }}</span></div>
     @endif
 
     <div id="akunToast" class="toast" hidden></div>
@@ -219,18 +219,18 @@
 
             function showErrors(errors) {
                 const items = Object.values(errors || {}).flat();
-                errorsBox.innerHTML = '<ul>' + items.map(function (e) {
-                    return '<li>' + e + '</li>';
-                }).join('') + '</ul>';
+                errorsBox.innerHTML = '<span class="alert-icon"><i class="ti ti-alert-circle"></i></span><div><strong>Periksa kembali:</strong><ul>' + items.map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul></div>';
                 errorsBox.hidden = false;
             }
 
             function toast(message, type) {
                 const el = document.getElementById('akunToast');
-                el.textContent = message;
                 el.className = 'toast toast-' + (type || 'success');
+                el.innerHTML = '<span class="toast-icon"><i class="ti ' + ((type === 'error') ? 'ti-alert-circle' : 'ti-circle-check') + '"></i></span>'
+                    + '<span class="toast-msg">' + message + '</span>';
                 el.hidden = false;
-                setTimeout(function () { el.hidden = true; }, 3200);
+                clearTimeout(el._t);
+                el._t = setTimeout(function () { el.hidden = true; }, 3200);
             }
 
             async function refreshTable() {
@@ -252,22 +252,24 @@
 
                 const delBtn = e.target.closest('.btn-delete');
                 if (delBtn && !delBtn.disabled) {
-                    if (!confirm('Nonaktifkan akun ' + delBtn.dataset.nama + '?')) return;
-                    fetch(baseUrl + '/' + delBtn.dataset.id, {
-                        method: 'DELETE',
-                        headers: {
-                            'Accept': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN': csrf
-                        }
-                    })
-                    .then(function (r) { return r.json(); })
-                    .then(function (data) {
-                        if (!data.success) { toast(data.message, 'error'); return; }
-                        toast(data.message);
-                        refreshTable();
-                    })
-                    .catch(function () { toast('Gagal menonaktifkan akun.', 'error'); });
+                    konfirmasi('Nonaktifkan akun ' + delBtn.dataset.nama + '?', { ya: 'Ya, nonaktifkan' }).then(function (ok) {
+                        if (!ok) return;
+                        fetch(baseUrl + '/' + delBtn.dataset.id, {
+                            method: 'DELETE',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-TOKEN': csrf
+                            }
+                        })
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            if (!data.success) { toast(data.message, 'error'); return; }
+                            toast(data.message);
+                            refreshTable();
+                        })
+                        .catch(function () { toast('Gagal menonaktifkan akun.', 'error'); });
+                    });
                 }
             });
 

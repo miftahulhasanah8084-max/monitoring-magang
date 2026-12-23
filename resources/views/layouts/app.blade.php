@@ -48,6 +48,13 @@
         .btn-danger:hover { background: #fecaca; }
         .btn-sm { padding: 7px 11px; font-size: 13px; background: #e3ecff; color: #0b2a6b; }
         .btn:disabled { opacity: .45; cursor: not-allowed; }
+        .filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 14px 16px; margin-bottom: 16px; background: #f4f8ff; border: 1px solid #e3ecff; border-radius: 14px; }
+        .filter-field { display: flex; flex-direction: column; gap: 5px; }
+        .filter-field label { font-weight: 700; font-size: 12px; color: #3b5bb0; }
+        .filter-field input, .filter-field select { padding: 9px 12px; border: 1.5px solid #c7d2fe; border-radius: 10px; font: 14px 'Plus Jakarta Sans', Arial, sans-serif; color: #0b2a6b; background: #fff; min-height: 39px; }
+        .filter-field input:focus, .filter-field select:focus { outline: 0; border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29,78,216,.12); }
+        .filter-field.filter-search { flex: 1 1 240px; max-width: 340px; }
+        .filter-info { margin-left: auto; align-self: center; font-size: 13px; font-weight: 600; color: #3b5bb0; }
         .table-wrap { overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; font-size: 14px; }
         th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid #e3ecff; vertical-align: middle; }
@@ -58,10 +65,14 @@
         .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; }
         .badge-green { background: #d1fae5; color: #047857; }
         .badge-gray { background: #e5e7eb; color: #4b5563; }
-        .alert { padding: 12px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 14px; }
-        .alert-success { background: #d1fae5; color: #047857; }
-        .alert-error { background: #fee2e2; color: #b91c1c; }
-        .alert ul { margin: 6px 0 0; padding-left: 20px; }
+        .alert { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 14px; margin-bottom: 18px; font-size: 14px; border: 1px solid transparent; box-shadow: 0 8px 18px rgba(15, 23, 42, .05); animation: alertIn .25s ease; }
+        .alert-success { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+        .alert-error { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+        .alert-icon { width: 28px; height: 28px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex: 0 0 28px; margin-top: 1px; }
+        .alert-success .alert-icon { background: #d1fae5; color: #059669; }
+        .alert-error .alert-icon { background: #fee2e2; color: #dc2626; }
+        .alert ul { margin: 0; padding-left: 18px; }
+        @keyframes alertIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
         .form-card { max-width: 760px; }
         .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
         .field-group { display: flex; flex-direction: column; gap: 6px; }
@@ -86,10 +97,22 @@
         .modal-head h3 { margin: 0; font-size: 22px; color: #1d438f; }
         .modal-close { border: 0; background: #e3ecff; color: #0b2a6b; width: 34px; height: 34px; border-radius: 50%; font-size: 24px; line-height: 1; cursor: pointer; }
         .modal-close:hover { background: #fee2e2; color: #b91c1c; }
-        .toast { position: fixed; top: 24px; right: 28px; z-index: 1200; padding: 13px 20px; border-radius: 12px; color: #fff; font: 600 14px 'Plus Jakarta Sans', Arial, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
-        .toast[hidden] { display: none; }
-        .toast-success { background: #047857; }
-        .toast-error { background: #b91c1c; }
+        .toast { position: fixed; top: 24px; right: 28px; z-index: 1200; display: flex; align-items: center; gap: 12px; min-width: 300px; max-width: 420px; padding: 14px 18px; border-radius: 16px; color: #fff; font: 600 14px 'Plus Jakarta Sans', Arial, sans-serif; box-shadow: 0 16px 34px rgba(0,0,0,.18); animation: toastIn .35s ease; backdrop-filter: blur(6px); }
+        .toast[hidden] { display: none !important; }
+        .toast-success { background: linear-gradient(135deg, #059669, #10b981); border: 1px solid rgba(255,255,255,.18); }
+        .toast-error { background: linear-gradient(135deg, #dc2626, #ef4444); border: 1px solid rgba(255,255,255,.18); }
+        .toast-icon { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.22); display: inline-flex; align-items: center; justify-content: center; font-size: 17px; flex: 0 0 30px; }
+        .toast-msg { line-height: 1.4; }
+        @keyframes toastIn { from { opacity: 0; transform: translateY(-18px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .confirm-backdrop { position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(11,42,107,.48); backdrop-filter: blur(4px); }
+        .confirm-backdrop[hidden] { display: none !important; }
+        .confirm-card { width: 100%; max-width: 430px; background: #fff; border-radius: 20px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,.28); animation: confirmIn .22s ease; text-align: center; }
+        .confirm-icon { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; background: #e3ecff; color: #0b2a6b; display: flex; align-items: center; justify-content: center; font-size: 28px; }
+        .confirm-card h3 { margin: 0 0 8px; font-size: 20px; color: #1d438f; }
+        .confirm-card p { margin: 0 0 22px; font-size: 14px; color: #475569; line-height: 1.5; }
+        .confirm-actions { display: flex; gap: 10px; justify-content: center; }
+        .confirm-actions .btn { min-width: 120px; justify-content: center; }
+        @keyframes confirmIn { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
         @media (max-width: 700px) { .form-grid { grid-template-columns: 1fr; } }
     </style>
@@ -115,11 +138,20 @@
                 <a href="{{ route('hari-libur.index') }}" class="{{ request()->routeIs('hari-libur.*') ? 'active' : '' }}"><i class="ti ti-calendar-event"></i> Hari Libur</a>
                 <div class="menu-title">Pengguna</div>
                 <a href="{{ route('akun.index') }}" class="{{ request()->routeIs('akun.*') ? 'active' : '' }}"><i class="ti ti-user"></i> Akun</a>
-            @else
+            @elseif (auth()->user()->id_role == 2)
                 <div class="menu-title">Magang</div>
                 <a href="#"><i class="ti ti-camera"></i> Absen</a>
                 <a href="#"><i class="ti ti-notebook"></i> Jurnal</a>
                 <a href="#"><i class="ti ti-history"></i> Riwayat</a>
+            @elseif (auth()->user()->id_role == 3)
+                <div class="menu-title">Pembimbing</div>
+                <a href="#"><i class="ti ti-users"></i> Peserta Bimbingan</a>
+                <a href="#"><i class="ti ti-notebook"></i> Jurnal Peserta</a>
+                <a href="#"><i class="ti ti-history"></i> Riwayat Absensi</a>
+            @elseif (auth()->user()->id_role == 4)
+                <div class="menu-title">Guru</div>
+                <a href="#"><i class="ti ti-users"></i> Siswa Sekolah</a>
+                <a href="#"><i class="ti ti-history"></i> Riwayat Absensi</a>
             @endif
         </nav>
 
@@ -142,9 +174,47 @@
         </div>
 
         @if (session('error'))
-            <div class="alert alert-error">{{ session('error') }}</div>
+            <div class="alert alert-error"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span>{{ session('error') }}</span></div>
         @endif
         @yield('isi')
     </div>
+
+    <div id="appConfirm" class="confirm-backdrop" hidden>
+        <div class="confirm-card">
+            <div class="confirm-icon"><i class="ti ti-question-mark"></i></div>
+            <h3>Konfirmasi</h3>
+            <p id="appConfirmPesan"></p>
+            <div class="confirm-actions">
+                <button type="button" class="btn btn-secondary" id="appConfirmBatal">Batal</button>
+                <button type="button" class="btn btn-primary" id="appConfirmYa">Ya, lanjutkan</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.konfirmasi = function (pesan, opsi) {
+            return new Promise(function (resolve) {
+                const el = document.getElementById('appConfirm');
+                if (!el) { resolve(window.confirm(pesan)); return; }
+                document.getElementById('appConfirmPesan').textContent = pesan;
+                const btnYa = document.getElementById('appConfirmYa');
+                const btnBatal = document.getElementById('appConfirmBatal');
+                btnYa.textContent = (opsi && opsi.ya) || 'Ya, lanjutkan';
+                el.hidden = false;
+                function tutup(hasil) {
+                    el.hidden = true;
+                    btnYa.removeEventListener('click', ya);
+                    btnBatal.removeEventListener('click', batal);
+                    el.removeEventListener('click', luar);
+                    resolve(hasil);
+                }
+                function ya() { tutup(true); }
+                function batal() { tutup(false); }
+                function luar(e) { if (e.target === el) tutup(false); }
+                btnYa.addEventListener('click', ya);
+                btnBatal.addEventListener('click', batal);
+                el.addEventListener('click', luar);
+            });
+        };
+    </script>
 </body>
 </html>

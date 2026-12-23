@@ -9,11 +9,34 @@ use Illuminate\Validation\Rule;
 
 class SiswaController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $q = trim((string) $request->query('q', ''));
+        $instansiId = $request->query('id_instansi', '');
+        $status = $request->query('status', '');
+
+        $query = Siswa::with('instansi');
+
+        if ($q !== '') {
+            $query->where(function ($w) use ($q) {
+                $w->where('nama_siswa', 'like', '%' . $q . '%')
+                    ->orWhere('nis', 'like', '%' . $q . '%')
+                    ->orWhereHas('instansi', fn ($i) => $i->where('nama_instansi', 'like', '%' . $q . '%'));
+            });
+        }
+
+        if ($instansiId !== '') {
+            $query->where('id_instansi', $instansiId);
+        }
+
+        if ($status === '1' || $status === '0') {
+            $query->where('is_active', $status);
+        }
+
         return view('siswa.index', [
-            'siswa' => Siswa::with('instansi')->orderBy('nama_siswa')->get(),
+            'siswa' => $query->orderBy('nama_siswa')->get(),
             'instansi' => DB::table('instansi')->orderBy('nama_instansi')->get(),
+            'filters' => ['q' => $q, 'id_instansi' => $instansiId, 'status' => $status],
         ]);
     }
 

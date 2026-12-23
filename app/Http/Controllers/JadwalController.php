@@ -10,12 +10,34 @@ use Illuminate\Validation\Rule;
 
 class JadwalController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $q = trim((string) $request->query('q', ''));
+        $groupId = $request->query('id_group', '');
+        $hari = $request->query('hari', '');
+
+        $query = Jadwal::with('groupJadwal');
+
+        if ($q !== '') {
+            $query->where(function ($w) use ($q) {
+                $w->where('nama_jadwal', 'like', '%' . $q . '%')
+                    ->orWhereHas('groupJadwal', fn ($g) => $g->where('nama_group', 'like', '%' . $q . '%'));
+            });
+        }
+
+        if ($groupId !== '') {
+            $query->where('id_group', $groupId);
+        }
+
+        if ($hari !== '') {
+            $query->where('hari', $hari);
+        }
+
         return view('jadwal.index', [
-            'jadwal' => Jadwal::with('groupJadwal')->orderBy('id_group')->orderBy('hari')->get(),
+            'jadwal' => $query->orderBy('id_group')->orderBy('hari')->get(),
             'groups' => GroupJadwal::orderBy('nama_group')->get(),
             'hariList' => $this->hariList(),
+            'filters' => ['q' => $q, 'id_group' => $groupId, 'hari' => $hari],
         ]);
     }
 

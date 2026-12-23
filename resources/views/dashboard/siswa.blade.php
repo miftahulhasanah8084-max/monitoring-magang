@@ -6,7 +6,7 @@
 
 @section('isi')
     @if (session('error'))
-        <div class="alert alert-error">{{ session('error') }}</div>
+        <div class="alert alert-error"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span>{{ session('error') }}</span></div>
     @endif
 
     <div class="card welcome">

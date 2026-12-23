@@ -6,10 +6,10 @@
 
 @section('isi')
     @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
+        <div class="alert alert-success"><span class="alert-icon"><i class="ti ti-circle-check"></i></span><span>{{ session('success') }}</span></div>
     @endif
     @if (session('error'))
-        <div class="alert alert-error">{{ session('error') }}</div>
+        <div class="alert alert-error"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span>{{ session('error') }}</span></div>
     @endif
 
     <div id="jadwalToast" class="toast" hidden></div>
@@ -18,6 +18,33 @@
         <div class="card-head">
             <h3>Daftar Jadwal</h3>
             <button type="button" class="btn btn-primary" id="btnTambahJadwal"><i class="ti ti-plus"></i> Tambah Jadwal</button>
+        </div>
+
+        <div class="filter-bar">
+            <div class="filter-field filter-search">
+                <label for="filterQ"><i class="ti ti-search"></i> Cari nama jadwal / group</label>
+                <input type="search" id="filterQ" value="{{ $filters['q'] }}" placeholder="Ketik nama jadwal atau group...">
+            </div>
+            <div class="filter-field">
+                <label for="filterGroup">Group Jadwal</label>
+                <select id="filterGroup">
+                    <option value="">Semua group</option>
+                    @foreach ($groups as $g)
+                        <option value="{{ $g->id_group }}" @selected($filters['id_group'] == $g->id_group)>{{ $g->nama_group }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="filterHari">Hari</label>
+                <select id="filterHari">
+                    <option value="">Semua hari</option>
+                    @foreach ($hariList as $val => $label)
+                        <option value="{{ $val }}" @selected($filters['hari'] == $val)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <button type="button" class="btn btn-secondary" id="btnResetFilter"><i class="ti ti-refresh"></i> Reset</button>
+            <span class="filter-info" id="filterInfo">{{ $jadwal->count() }} data</span>
         </div>
 
         <div class="table-wrap">
@@ -160,9 +187,51 @@
                 document.getElementById('f_group').focus();
             }
             function closeModal() { modal.hidden = true; editId = null; errorsBox.hidden = true; errorsBox.innerHTML = ''; }
-            function showErrors(errors) { errorsBox.innerHTML = '<ul>' + Object.values(errors || {}).flat().map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul>'; errorsBox.hidden = false; }
-            function toast(message, type) { const el = document.getElementById('jadwalToast'); el.textContent = message; el.className = 'toast toast-' + (type || 'success'); el.hidden = false; setTimeout(function () { el.hidden = true; }, 3200); }
-            async function refreshTable() { const res = await fetch(baseUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }); const html = await res.text(); const doc = new DOMParser().parseFromString(html, 'text/html'); const fresh = doc.querySelector('#jadwal-table tbody'); if (fresh) tbody.innerHTML = fresh.innerHTML; }
+            function showErrors(errors) { errorsBox.innerHTML = '<span class="alert-icon"><i class="ti ti-alert-circle"></i></span><div><strong>Periksa kembali:</strong><ul>' + Object.values(errors || {}).flat().map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul></div>'; errorsBox.hidden = false; }
+            function toast(message, type) {
+                const el = document.getElementById('jadwalToast');
+                const ok = type !== 'error';
+                el.className = 'toast toast-' + (ok ? 'success' : 'error');
+                el.innerHTML = '<span class="toast-icon"><i class="ti ' + (ok ? 'ti-circle-check' : 'ti-alert-circle') + '"></i></span><span class="toast-msg"></span>';
+                el.querySelector('.toast-msg').textContent = message;
+                el.hidden = false; clearTimeout(el._t);
+                el._t = setTimeout(function () { el.hidden = true; }, 3200);
+            }
+            const filterQ = document.getElementById('filterQ');
+            const filterGroup = document.getElementById('filterGroup');
+            const filterHari = document.getElementById('filterHari');
+            const filterInfo = document.getElementById('filterInfo');
+            let filterTimer = null;
+
+            function filterParams() {
+                const p = new URLSearchParams();
+                if (filterQ.value.trim()) p.set('q', filterQ.value.trim());
+                if (filterGroup.value) p.set('id_group', filterGroup.value);
+                if (filterHari.value) p.set('hari', filterHari.value);
+                return p;
+            }
+
+            async function refreshTable() {
+                const qs = filterParams().toString();
+                const res = await fetch(baseUrl + (qs ? '?' + qs : ''), { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const html = await res.text();
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const fresh = doc.querySelector('#jadwal-table tbody');
+                if (fresh) tbody.innerHTML = fresh.innerHTML;
+                const count = doc.getElementById('filterInfo');
+                if (count) filterInfo.textContent = count.textContent;
+            }
+
+            filterQ.addEventListener('input', function () {
+                clearTimeout(filterTimer);
+                filterTimer = setTimeout(refreshTable, 300);
+            });
+            filterGroup.addEventListener('change', refreshTable);
+            filterHari.addEventListener('change', refreshTable);
+            document.getElementById('btnResetFilter').addEventListener('click', function () {
+                filterQ.value = ''; filterGroup.value = ''; filterHari.value = '';
+                refreshTable();
+            });
 
             document.getElementById('btnTambahJadwal').addEventListener('click', function () { openModal('create'); });
             document.getElementById('btnTutupModal').addEventListener('click', closeModal);
@@ -174,11 +243,13 @@
                 if (editBtn) { openModal('edit', editBtn); return; }
                 const delBtn = e.target.closest('.btn-delete');
                 if (delBtn) {
-                    if (!confirm('Hapus jadwal "' + delBtn.dataset.nama + '"?')) return;
-                    fetch(baseUrl + '/' + delBtn.dataset.id, { method: 'DELETE', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf } })
-                    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-                    .then(function (r) { if (!r.ok || !r.data.success) { toast(r.data.message || 'Gagal menghapus.', 'error'); return; } toast(r.data.message); refreshTable(); })
-                    .catch(function () { toast('Gagal menghapus jadwal.', 'error'); });
+                    konfirmasi('Hapus jadwal "' + delBtn.dataset.nama + '"?', { ya: 'Ya, hapus' }).then(function (ok) {
+                        if (!ok) return;
+                        fetch(baseUrl + '/' + delBtn.dataset.id, { method: 'DELETE', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf } })
+                        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+                        .then(function (r) { if (!r.ok || !r.data.success) { toast(r.data.message || 'Gagal menghapus.', 'error'); return; } toast(r.data.message); refreshTable(); })
+                        .catch(function () { toast('Gagal menghapus jadwal.', 'error'); });
+                    });
                 }
             });
 
