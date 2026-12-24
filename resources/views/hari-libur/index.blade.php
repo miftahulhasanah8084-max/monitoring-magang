@@ -22,13 +22,13 @@
                 <p class="kal-sub">Tanggal merah sudah tercatat — tinggal klik untuk langsung mengisi form.</p>
             </div>
             <button type="button" class="btn btn-primary" id="btnSimpanSemua">
-                <i class="ti ti-checks"></i> Simpan Semua <span id="tahunSimpanSemua">2027</span>
+                <i class="ti ti-checks"></i> Simpan Semua <span id="tahunSimpanSemua">{{ $tahunTersedia[0] }}</span>
             </button>
         </div>
 
         <div class="tahun-tabs" id="tahunTabs">
             @foreach ($tahunTersedia as $t)
-                <button type="button" class="tahun-tab {{ $t === 2027 ? 'active' : '' }}" data-tahun="{{ $t }}">{{ $t }}</button>
+                <button type="button" class="tahun-tab {{ $t === $tahunTersedia[0] ? 'active' : '' }}" data-tahun="{{ $t }}">{{ $t }}</button>
             @endforeach
             <span class="status-katalog" id="statusKatalog">SKB 3 Menteri resmi</span>
         </div>
@@ -37,7 +37,7 @@
             <div class="kal-grid-wrap">
                 <div class="kal-nav">
                     <button type="button" class="kal-nav-btn" id="btnBulanPrev" aria-label="Bulan sebelumnya"><i class="ti ti-chevron-left"></i></button>
-                    <strong id="kalLabel">Januari 2027</strong>
+                    <strong id="kalLabel">Januari {{ $tahunTersedia[0] }}</strong>
                     <button type="button" class="kal-nav-btn" id="btnBulanNext" aria-label="Bulan berikutnya"><i class="ti ti-chevron-right"></i></button>
                 </div>
                 <div class="kal-weekdays">
@@ -52,11 +52,11 @@
             </div>
 
             <div class="kal-list-wrap">
-                <h4>Tanggal Merah <span id="listBulanLabel">Januari 2027</span></h4>
+                <h4>Tanggal Merah <span id="listBulanLabel">Januari {{ $tahunTersedia[0] }}</span></h4>
                 <div class="kal-list" id="kalList"></div>
                 <p class="kal-catatan">
                     <i class="ti ti-info-circle"></i>
-                    Data 2027 sesuai SKB 3 Menteri (Setneg). Tahun 2028–2030 masih proyeksi; tanggal keagamaan dapat bergeser saat SKB resmi terbit, jadi keterangannya tetap bisa diubah.
+                    Data 2026–2027 sesuai SKB 3 Menteri (Setneg). Tahun 2028–2030 masih proyeksi; tanggal keagamaan dapat bergeser saat SKB resmi terbit, jadi keterangannya tetap bisa diubah.
                 </p>
             </div>
         </div>
@@ -213,7 +213,7 @@
             const keteranganInput = document.getElementById('f_keterangan');
             const namaBulan = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
             let editId = null;
-            let tahunAktif = 2027;
+            let tahunAktif = tahunTersedia[0];
             let bulanAktif = 1;
 
             function tersimpanSet() {
@@ -244,8 +244,8 @@
                 document.getElementById('listBulanLabel').textContent = label;
                 document.getElementById('tahunSimpanSemua').textContent = tahunAktif;
                 const statusEl = document.getElementById('statusKatalog');
-                statusEl.textContent = tahunAktif === 2027 ? 'SKB 3 Menteri resmi' : 'Proyeksi (SKB belum terbit)';
-                statusEl.className = 'status-katalog' + (tahunAktif === 2027 ? '' : ' proyeksi');
+                statusEl.textContent = tahunAktif <= 2027 ? 'SKB 3 Menteri resmi' : 'Proyeksi (SKB belum terbit)';
+                statusEl.className = 'status-katalog' + (tahunAktif <= 2027 ? '' : ' proyeksi');
 
                 const bulanIni = katalog.filter(function (i) { return i.tahun === tahunAktif && Number(i.tanggal.slice(5, 7)) === bulanAktif; });
                 const peta = {};

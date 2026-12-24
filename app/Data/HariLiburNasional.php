@@ -5,6 +5,8 @@ namespace App\Data;
 /**
  * Katalog tanggal merah Indonesia (libur nasional & cuti bersama).
  *
+ * 2026 : resmi sesuai SKB 3 Menteri No. 1497/2025, No. 2/2025, No. 5/2025
+ *        (sumber: setneg.go.id, 19 September 2025).
  * 2027 : resmi sesuai SKB 3 Menteri No. 1205/2026, No. 3/2026, No. 2/2026
  *        (sumber: setneg.go.id, 15 September 2026).
  * 2028–2030: proyeksi karena SKB 3 Menteri untuk tahun tersebut belum terbit;
@@ -14,7 +16,7 @@ class HariLiburNasional
 {
     public static function tahunTersedia(): array
     {
-        return [2027, 2028, 2029, 2030];
+        return [2026, 2027, 2028, 2029, 2030];
     }
 
     public static function semua(): array
@@ -22,7 +24,7 @@ class HariLiburNasional
         $daftar = [];
 
         foreach (self::data() as $tahun => $entri) {
-            $status = $tahun === 2027 ? 'resmi' : 'proyeksi';
+            $status = in_array($tahun, [2026, 2027], true) ? 'resmi' : 'proyeksi';
             foreach ($entri as $item) {
                 $daftar[] = [
                     'tanggal' => sprintf('%04d-%02d-%02d', $tahun, $item[0], $item[1]),
@@ -50,6 +52,33 @@ class HariLiburNasional
     private static function data(): array
     {
         return [
+            2026 => [
+                [1, 1, 'Tahun Baru 2026 Masehi'],
+                [1, 16, 'Isra Mikraj Nabi Muhammad SAW'],
+                [2, 16, 'Cuti Bersama Tahun Baru Imlek 2577 Kongzili', 'cuti'],
+                [2, 17, 'Tahun Baru Imlek 2577 Kongzili'],
+                [3, 18, 'Cuti Bersama Hari Suci Nyepi', 'cuti'],
+                [3, 19, 'Hari Suci Nyepi (Tahun Baru Saka 1948)'],
+                [3, 20, 'Cuti Bersama Hari Raya Idul Fitri 1447 H', 'cuti'],
+                [3, 21, 'Idulfitri 1447 Hijriah'],
+                [3, 22, 'Idulfitri 1447 Hijriah'],
+                [3, 23, 'Cuti Bersama Hari Raya Idul Fitri 1447 H', 'cuti'],
+                [3, 24, 'Cuti Bersama Hari Raya Idul Fitri 1447 H', 'cuti'],
+                [4, 3, 'Wafat Yesus Kristus'],
+                [4, 5, 'Hari Kebangkitan Yesus Kristus (Paskah)'],
+                [5, 1, 'Hari Buruh Internasional'],
+                [5, 14, 'Kenaikan Yesus Kristus'],
+                [5, 15, 'Cuti Bersama Kenaikan Yesus Kristus', 'cuti'],
+                [5, 27, 'Iduladha 1447 Hijriah'],
+                [5, 28, 'Cuti Bersama Hari Raya Idul Adha 1447 H', 'cuti'],
+                [5, 31, 'Hari Raya Waisak 2570 BE'],
+                [6, 1, 'Hari Lahir Pancasila'],
+                [6, 16, '1 Muharam Tahun Baru Islam 1448 H'],
+                [8, 17, 'Proklamasi Kemerdekaan'],
+                [8, 25, 'Maulid Nabi Muhammad SAW'],
+                [12, 24, 'Cuti Bersama Kelahiran Yesus Kristus (Natal)', 'cuti'],
+                [12, 25, 'Kelahiran Yesus Kristus (Natal)'],
+            ],
             2027 => [
                 [1, 1, 'Tahun Baru 2027 Masehi'],
                 [1, 5, 'Isra Mikraj Nabi Muhammad saw.'],
