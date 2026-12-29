@@ -7,6 +7,7 @@ use App\Http\Controllers\HariLiburController;
 use App\Http\Controllers\InstansiController;
 use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\SiswaController;
+use App\Http\Controllers\SiswaPortalController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -20,14 +21,25 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', function () {
         $user = Auth::user();
 
+        if ((int) $user->id_role === 2) {
+            return app(SiswaPortalController::class)->dashboard();
+        }
+
         return match ((int) $user->id_role) {
             1 => view('dashboard.admin'),
-            2 => view('dashboard.siswa'),
             3 => view('dashboard.pembimbing'),
             4 => view('dashboard.guru'),
             default => view('dashboard.siswa'),
         };
     })->name('dashboard');
+
+    Route::middleware('siswa')->prefix('portal')->name('portal.')->group(function () {
+        Route::get('/dashboard', [SiswaPortalController::class, 'dashboard'])->name('dashboard');
+        Route::get('/profil', [SiswaPortalController::class, 'profil'])->name('profil');
+        Route::patch('/profil', [SiswaPortalController::class, 'updateProfil'])->name('profil.update');
+        Route::post('/profil/foto', [SiswaPortalController::class, 'updateFoto'])->name('profil.foto');
+        Route::patch('/profil/password', [SiswaPortalController::class, 'updatePassword'])->name('profil.password');
+    });
 
     Route::middleware('admin')->group(function () {
         Route::resource('akun', AkunController::class)->except(['show']);
