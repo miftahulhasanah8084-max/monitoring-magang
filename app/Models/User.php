@@ -13,7 +13,7 @@ class User extends Authenticatable
     protected $primaryKey = 'id_users';
 
     protected $fillable = [
-        'id_role', 'id_siswa', 'id_instansi', 'nama', 'email',
+        'id_role', 'id_siswa', 'id_instansi', 'nama', 'foto', 'email',
         'password', 'is_active', 'created_by', 'updated_by',
     ];
 
