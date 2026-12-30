@@ -54,7 +54,7 @@
                     </div>
                 </div>
                 <div class="form-actions">
-                    <button type="submit" class="btn btn-primary" id="btnSimpanJurnal"><i class="ti ti-device-floppy"></i> Simpan jurnal</button>
+                    <button type="submit" class="btn btn-primary" id="btnSimpanJurnal"><i class="ti ti-plus"></i> Tambah jurnal</button>
                 </div>
             </form>
         </div>
