@@ -12,7 +12,6 @@
     let canvasEl = null;
     let ctx = null;
     let badgeWrap = null;
-    let statusEl = null;
 
     let slot = {};      // key -> { nama, intensitas, partikel, anchor }
     let kandidat = {};  // key -> { nama, frames, miss, anchor }
@@ -117,8 +116,6 @@
             badgeWrap.appendChild(el);
         });
     }
-
-    function setStatus(teks) { if (statusEl) statusEl.textContent = teks; }
 
     function ukurKanvas() {
         const w = canvasEl.clientWidth, h = canvasEl.clientHeight;
@@ -563,7 +560,6 @@
     async function muatModel() {
         if (siap || memuat) return siap;
         memuat = true;
-        setStatus('Memuat deteksi gerakan tangan…');
         try {
             const mp = await import(CDN + '/vision_bundle.mjs');
             const vision = await mp.FilesetResolver.forVisionTasks(CDN + '/wasm');
@@ -579,11 +575,9 @@
                 landmarker = await mp.HandLandmarker.createFromOptions(vision, opsi);
             }
             siap = true;
-            setStatus('Deteksi aktif (maks. 3 orang): 👎 hujan · 🫶 hati · 🤘 DJ');
             return true;
         } catch (e) {
             console.warn('AbsenReaksi gagal memuat model:', e);
-            setStatus('Deteksi gerakan tidak tersedia (butuh internet untuk memuat model).');
             return false;
         } finally {
             memuat = false;
@@ -592,7 +586,7 @@
 
     window.AbsenReaksi = {
         mulai: async function (video, canvas, badges, status) {
-            videoEl = video; canvasEl = canvas; badgeWrap = badges; statusEl = status;
+            videoEl = video; canvasEl = canvas; badgeWrap = badges;
             if (canvasEl) { ctx = canvasEl.getContext('2d'); ukurKanvas(); }
             if (rafId) cancelAnimationFrame(rafId);
             rafId = requestAnimationFrame(loop);
