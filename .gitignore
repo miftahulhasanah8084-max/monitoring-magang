@@ -25,3 +25,8 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+/public/foto-absen/*
+!/public/foto-absen/.gitkeep
+/public/foto-profil/*
+!/public/foto-profil/.gitkeep

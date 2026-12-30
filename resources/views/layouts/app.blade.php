@@ -186,10 +186,10 @@
             @elseif ($user->id_role == 2)
                 <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard', 'portal.dashboard') ? 'active' : '' }}"><i class="ti ti-home"></i> <span class="label">Dashboard</span></a>
                 <div class="menu-title">Magang</div>
-                <a href="#"><i class="ti ti-camera"></i> <span class="label">Absen</span></a>
+                <a href="{{ route('portal.absen') }}" class="{{ request()->routeIs('portal.absen*') ? 'active' : '' }}"><i class="ti ti-camera"></i> <span class="label">Absen</span></a>
                 <a href="#"><i class="ti ti-file-description"></i> <span class="label">Izin / sakit</span></a>
                 <a href="#"><i class="ti ti-notebook"></i> <span class="label">Jurnal</span></a>
-                <a href="#"><i class="ti ti-history"></i> <span class="label">Riwayat</span></a>
+                <a href="{{ route('portal.riwayat') }}" class="{{ request()->routeIs('portal.riwayat*') ? 'active' : '' }}"><i class="ti ti-history"></i> <span class="label">Riwayat</span></a>
             @elseif ($user->id_role == 3)
                 <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="ti ti-home"></i> <span class="label">Dashboard</span></a>
                 <div class="menu-title">Pembimbing</div>
