@@ -35,6 +35,9 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('siswa')->prefix('portal')->name('portal.')->group(function () {
         Route::get('/dashboard', [SiswaPortalController::class, 'dashboard'])->name('dashboard');
+        Route::get('/absen', [SiswaPortalController::class, 'absen'])->name('absen');
+        Route::post('/absen', [SiswaPortalController::class, 'simpanAbsen'])->name('absen.simpan');
+        Route::get('/riwayat', [SiswaPortalController::class, 'riwayat'])->name('riwayat');
         Route::get('/profil', [SiswaPortalController::class, 'profil'])->name('profil');
         Route::patch('/profil', [SiswaPortalController::class, 'updateProfil'])->name('profil.update');
         Route::post('/profil/foto', [SiswaPortalController::class, 'updateFoto'])->name('profil.foto');

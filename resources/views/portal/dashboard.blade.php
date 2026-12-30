@@ -84,7 +84,7 @@
                 <h3>Rekap bulan ini</h3>
                 <p>Ringkasan kehadiran {{ \Carbon\Carbon::now()->translatedFormat('F Y') }}</p>
             </div>
-            <a href="#" class="btn btn-secondary btn-sm"><i class="ti ti-history"></i> Lihat riwayat</a>
+            <a href="{{ route('portal.riwayat') }}" class="btn btn-secondary btn-sm"><i class="ti ti-history"></i> Lihat riwayat</a>
         </div>
 
         <div class="rekap-grid">
