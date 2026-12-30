@@ -9,7 +9,6 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
     <style>
         * { box-sizing: border-box; }
-        [hidden] { display: none !important; }
         body { margin: 0; font-family: 'Plus Jakarta Sans', Arial, sans-serif; color: #0b2a6b; background: #f4f6fb; min-height: 100vh; }
 
         /* Kerangka biru tua: sidebar + topbar + area konten */
