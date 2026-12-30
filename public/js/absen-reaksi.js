@@ -189,54 +189,134 @@
         });
     }
 
+    function rgba(hex, a) {
+        const n = parseInt(hex.slice(1), 16);
+        return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+    }
+
     function gambarDJ(alpha, t) {
         const w = canvasEl.width, h = canvasEl.height;
-        const warna = ['#ff2d95', '#00e5ff', '#ffd400', '#a855f7', '#22ff88'];
-        const ketukan = (t * 2.1) % (Math.PI * 2);
-        const denyut = 0.65 + 0.35 * Math.abs(Math.sin(ketukan));
+        const warna = ['#ff2d95', '#00e5ff', '#a855f7', '#ffe600', '#22ff88', '#ff5e3a', '#3b82f6', '#f472b6'];
+        const bpm = 2.3;
+        const ketukan = (t * bpm) % 1;
+        const denyut = Math.pow(1 - ketukan, 3); // pisisan tajam tiap ketukan
+        const pergantian = Math.floor(t * bpm / 2);
+        const panjang = Math.hypot(w, h) * 1.45;
 
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha;
 
-        // Pancaran lampu club dari sudut atas
-        const sumber = [[w * 0.08, -20], [w * 0.5, -30], [w * 0.92, -20]];
-        sumber.forEach(function (s, i) {
-            const sudut = Math.sin(t * (1.2 + i * 0.35) + i * 2) * 0.55 - Math.PI / 2;
-            const lebar = 0.22 + 0.08 * denyut;
-            const panjang = Math.max(w, h) * 1.3;
-            const grd = ctx.createRadialGradient(s[0], s[1], 5, s[0], s[1], panjang);
-            const c = warna[(i + Math.floor(t * 1.5)) % warna.length];
-            grd.addColorStop(0, c);
-            grd.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.fillStyle = grd;
+        // Cahaya latar yang berubah warna mengikuti beat
+        const latar = ctx.createRadialGradient(w / 2, h * 0.3, 10, w / 2, h * 0.3, panjang * 0.7);
+        latar.addColorStop(0, rgba(warna[pergantian % warna.length], 0.45));
+        latar.addColorStop(0.55, rgba(warna[(pergantian + 2) % warna.length], 0.18));
+        latar.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = alpha * (0.35 + denyut * 0.4);
+        ctx.fillStyle = latar;
+        ctx.fillRect(0, 0, w, h);
+
+        // 8 lampu sorot panggung yang menyapu bolak-balik (bebas, banyak, warna-warni)
+        const jumlahLampu = 8;
+        for (let i = 0; i < jumlahLampu; i++) {
+            const sx = w * ((i + 0.5) / jumlahLampu);
+            const sy = -14;
+            const arah = Math.PI / 2 + Math.sin(t * (1.5 + i * 0.31) + i * 1.4) * 0.85;
+            const lebar = 0.075 + 0.035 * denyut;
+            const c = warna[(i + pergantian) % warna.length];
+
+            const kerucut = ctx.createRadialGradient(sx, sy, 4, sx, sy, panjang);
+            kerucut.addColorStop(0, rgba(c, 0.95));
+            kerucut.addColorStop(0.35, rgba(c, 0.42));
+            kerucut.addColorStop(0.75, rgba(c, 0.12));
+            kerucut.addColorStop(1, rgba(c, 0));
+            ctx.globalAlpha = alpha * (0.55 + denyut * 0.35);
+            ctx.fillStyle = kerucut;
             ctx.beginPath();
-            ctx.moveTo(s[0], s[1]);
-            ctx.arc(s[0], s[1], panjang, sudut - lebar, sudut + lebar);
+            ctx.moveTo(sx, sy);
+            ctx.arc(sx, sy, panjang, arah - lebar, arah + lebar);
             ctx.closePath();
             ctx.fill();
-        });
 
-        // Lampu disko berdenyut
-        for (let i = 0; i < 18; i++) {
-            const bx = ((i * 97) % 100) / 100 * w;
-            const by = ((i * 53) % 80) / 100 * h;
-            const kedip = 0.25 + 0.75 * Math.abs(Math.sin(t * 5 + i * 1.7));
-            ctx.fillStyle = warna[i % warna.length];
-            ctx.globalAlpha = alpha * kedip * 0.7;
+            // Inti sorotan putih terang
+            ctx.globalAlpha = alpha * (0.35 + denyut * 0.45);
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
             ctx.beginPath();
-            ctx.arc(bx, by, 1.5 + kedip * 2, 0, Math.PI * 2);
+            ctx.moveTo(sx, sy);
+            ctx.arc(sx, sy, panjang, arah - 0.014, arah + 0.014);
+            ctx.closePath();
+            ctx.fill();
+
+            // Kepala lampu menyala
+            const kepala = ctx.createRadialGradient(sx, 4, 1, sx, 4, 24);
+            kepala.addColorStop(0, '#ffffff');
+            kepala.addColorStop(0.35, c);
+            kepala.addColorStop(1, rgba(c, 0));
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = kepala;
+            ctx.beginPath();
+            ctx.arc(sx, 4, 24, 0, Math.PI * 2);
             ctx.fill();
         }
 
-        // Equalizer di bawah
-        ctx.globalAlpha = alpha * 0.85;
-        const jumlahBar = 20;
+        // Laser menyapu cepat dari kiri & kanan
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 16; i++) {
+            const kiri = i % 2 === 0;
+            const sx = kiri ? 0 : w;
+            const sy = h * (0.12 + (i % 4) * 0.12);
+            const sudut = (kiri ? 0 : Math.PI) + Math.sin(t * (2.6 + i * 0.17) + i) * 0.95;
+            const c = warna[(i + pergantian + 3) % warna.length];
+            ctx.globalAlpha = alpha * (0.35 + denyut * 0.5);
+            ctx.strokeStyle = rgba(c, 0.9);
+            ctx.lineWidth = 2 + denyut * 1.5;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + Math.cos(sudut) * panjang, sy + Math.sin(sudut) * panjang);
+            ctx.stroke();
+        }
+
+        // Bola disko + percikan bintang berputar
+        const bx = w / 2, by = 24, br = 16;
+        ctx.globalAlpha = alpha * 0.9;
+        const bola = ctx.createRadialGradient(bx, by, 2, bx, by, br);
+        bola.addColorStop(0, '#ffffff');
+        bola.addColorStop(0.6, '#cbd5e1');
+        bola.addColorStop(1, '#475569');
+        ctx.fillStyle = bola;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+        for (let i = 0; i < 28; i++) {
+            const sudut = (i / 28) * Math.PI * 2 + t * 1.4;
+            const jarak = br + ((i * 37) % 100) / 100 * Math.min(w, h) * 0.45;
+            const px = bx + Math.cos(sudut) * jarak;
+            const py = by + Math.sin(sudut) * jarak * 0.7 + ((i * 19) % 40);
+            const kedip = 0.25 + 0.75 * Math.abs(Math.sin(t * 7 + i * 1.9));
+            ctx.globalAlpha = alpha * kedip * 0.85;
+            ctx.fillStyle = warna[(i + pergantian) % warna.length];
+            ctx.beginPath();
+            ctx.arc(px, py, 1.5 + kedip * 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Strobe singkat tiap ketukan kuat
+        if (denyut > 0.82) {
+            ctx.globalAlpha = alpha * (denyut - 0.82) * 2.4;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+        }
+
+        // Equalizer tebal berglow di dasar
+        ctx.globalAlpha = alpha * 0.9;
+        const jumlahBar = 24;
         const lebarBar = w / jumlahBar;
         for (let i = 0; i < jumlahBar; i++) {
-            const tinggi = (12 + Math.abs(Math.sin(t * 6 + i * 0.7)) * 46) * denyut;
-            ctx.fillStyle = warna[i % warna.length];
+            const tinggi = (14 + Math.abs(Math.sin(t * 7 + i * 0.65)) * h * 0.22) * (0.7 + denyut * 0.5);
+            const c = warna[(i + pergantian) % warna.length];
+            ctx.fillStyle = rgba(c, 0.85);
             ctx.fillRect(i * lebarBar + 2, h - tinggi, lebarBar - 4, tinggi);
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.fillRect(i * lebarBar + 2, h - tinggi, lebarBar - 4, 3);
         }
         ctx.restore();
     }
