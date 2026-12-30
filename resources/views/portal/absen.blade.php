@@ -38,6 +38,12 @@
         .kamera-label { position: absolute; top: 12px; left: 12px; padding: 5px 11px; border-radius: 20px; background: rgba(11,42,107,.78); color: #fff; font-size: 11.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
         .kamera-label .titik { width: 7px; height: 7px; border-radius: 50%; background: #34d399; }
         .kamera-label.selesai .titik { background: #94a3b8; }
+        #efekCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        .reaksi-badge { position: absolute; bottom: 12px; left: 12px; padding: 7px 12px; border-radius: 20px; background: rgba(11,42,107,.82); color: #fff; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 7px; box-shadow: 0 6px 18px rgba(0,0,0,.2); animation: dropdownIn .2s ease; }
+        .reaksi-badge[hidden] { display: none; }
+        .reaksi-ikon { font-size: 18px; }
+        .reaksi-status { margin: 8px 0 0; font-size: 12px; color: #64748b; display: flex; align-items: center; gap: 6px; }
+        .reaksi-status i { color: #7c3aed; font-size: 16px; }
 
         .kamera-aksi { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
         .kamera-catatan { margin: 12px 0 0; font-size: 12.5px; color: #64748b; display: flex; align-items: center; gap: 7px; }
@@ -92,6 +98,8 @@
                     <span>Pastikan wajahmu terlihat jelas</span>
                 </div>
                 <div class="kamera-bingkai" id="kameraBingkai"></div>
+                <canvas id="efekCanvas"></canvas>
+                <div class="reaksi-badge" id="reaksiBadge" hidden><span class="reaksi-ikon"></span> <span class="reaksi-teks"></span></div>
                 <div class="kamera-label" id="kameraLabel"><span class="titik"></span> <span id="kameraStatus">Kamera siap</span></div>
             </div>
 
@@ -99,6 +107,8 @@
                 <button type="button" class="btn btn-primary" id="ambilFotoBtn" hidden><i class="ti ti-camera"></i> Ambil foto</button>
                 <button type="button" class="btn btn-secondary" id="fotoUlangBtn" hidden><i class="ti ti-refresh"></i> Foto ulang</button>
             </div>
+
+            <p class="reaksi-status" id="reaksiStatus"><i class="ti ti-wand"></i> Reaksi: 👎 hujan · 🫶 hati · 🤘 DJ</p>
 
             <p class="kamera-catatan"><i class="ti ti-shield-check"></i> Foto hanya digunakan sebagai bukti kehadiran hari ini.</p>
             <div class="absen-alert" id="absenAlert"></div>
@@ -172,6 +182,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/absen-reaksi.js') }}"></script>
 <script>
 (function () {
     const app = document.getElementById('absenApp');
@@ -199,6 +210,9 @@
     const tercatatMasuk = document.getElementById('tercatatMasuk');
     const tercatatPulang = document.getElementById('tercatatPulang');
     const jamSekarang = document.getElementById('jamSekarang');
+    const efekCanvas = document.getElementById('efekCanvas');
+    const reaksiBadge = document.getElementById('reaksiBadge');
+    const reaksiStatus = document.getElementById('reaksiStatus');
 
     let mode = app.dataset.mode || 'masuk';
     let stream = null;
@@ -222,6 +236,7 @@
     function sembunyikanAlert() { alertBox.classList.remove('show'); }
 
     function hentikanKamera() {
+        if (window.AbsenReaksi) window.AbsenReaksi.hentikan();
         if (stream) {
             stream.getTracks().forEach(function (t) { t.stop(); });
             stream = null;
@@ -283,6 +298,7 @@
             statusLabel.textContent = 'Kamera aktif';
             kameraLabel.classList.remove('selesai');
             ambilBtn.hidden = false;
+            if (window.AbsenReaksi) window.AbsenReaksi.mulai(video, efekCanvas, reaksiBadge, reaksiStatus);
         } catch (err) {
             hentikanKamera();
             placeholder.hidden = false;
