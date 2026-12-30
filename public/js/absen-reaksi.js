@@ -1,7 +1,8 @@
-/* Deteksi gerakan tangan untuk efek kamera absen (MediaPipe Hand Landmarker) */
+/* Deteksi gerakan tangan untuk efek kamera absen (MediaPipe Hand Landmarker, hingga 3 orang) */
 (function () {
     const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
     const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const MAKS_ORANG = 3;
 
     let landmarker = null;
     let siap = false;
@@ -10,16 +11,11 @@
     let videoEl = null;
     let canvasEl = null;
     let ctx = null;
-    let badgeEl = null;
+    let badgeWrap = null;
     let statusEl = null;
 
-    let efek = 'none';
-    let kandidat = 'none';
-    let frameKandidat = 0;
-    let intensitas = 0;
-    let partikel = [];
-    let titikHati = null;
-    let waktu = 0;
+    let slot = {};      // key -> { nama, intensitas, partikel, anchor }
+    let kandidat = {};  // key -> { nama, frames, miss, anchor }
 
     const LABEL = {
         hujan: ['👎', 'Efek hujan'],
@@ -51,8 +47,9 @@
             && !jariTerbuka(lm, 16, 14, 13);
     }
 
-    // 🫶 dua tangan membentuk lingkaran hati (ujung jempol & telunjuk bertemu)
+    // 🫶 dua tangan satu orang membentuk lingkaran hati
     function deteksiLove(a, b) {
+        if (jarak(a[0], b[0]) > 0.55) return false; // pergelangan harus berdekatan (satu orang)
         const tJempol = jarak(a[4], b[4]);
         const tTelunjuk = jarak(a[8], b[8]);
         const bertemu = Math.min(tJempol, tTelunjuk) < 0.17;
@@ -61,37 +58,64 @@
         return bertemu && jempolDiBawah && duaTangan;
     }
 
-    function deteksi(landmarks) {
-        if (landmarks.length >= 2) {
-            for (let i = 0; i < landmarks.length - 1; i++) {
-                for (let j = i + 1; j < landmarks.length; j++) {
-                    if (deteksiLove(landmarks[i], landmarks[j])) {
-                        const a = landmarks[i], b = landmarks[j];
-                        return {
-                            nama: 'love',
-                            x: (1 - ((a[4].x + b[4].x + a[8].x + b[8].x) / 4)) * canvasEl.width,
-                            y: ((a[4].y + b[4].y + a[8].y + b[8].y) / 4) * canvasEl.height
-                        };
-                    }
+    // Kumpulkan reaksi dari semua tangan, maksimal MAKS_ORANG orang
+    function deteksiSemua(landmarks) {
+        const hasil = [];
+        const terpakai = new Set();
+        let pasanganTerbaik = null;
+
+        for (let i = 0; i < landmarks.length - 1; i++) {
+            for (let j = i + 1; j < landmarks.length; j++) {
+                if (!deteksiLove(landmarks[i], landmarks[j])) continue;
+                const skor = Math.min(jarak(landmarks[i][4], landmarks[j][4]), jarak(landmarks[i][8], landmarks[j][8]));
+                if (!pasanganTerbaik || skor < pasanganTerbaik.skor) {
+                    pasanganTerbaik = { i: i, j: j, skor: skor, a: landmarks[i], b: landmarks[j] };
                 }
             }
         }
-        for (let i = 0; i < landmarks.length; i++) {
-            if (deteksiJempolBawah(landmarks[i])) return { nama: 'hujan' };
-            if (deteksiRock(landmarks[i])) return { nama: 'dj' };
+
+        if (pasanganTerbaik) {
+            const p = pasanganTerbaik;
+            terpakai.add(p.i);
+            terpakai.add(p.j);
+            hasil.push({
+                key: 'p' + p.i + '-' + p.j,
+                nama: 'love',
+                x: (1 - ((p.a[4].x + p.b[4].x + p.a[8].x + p.b[8].x) / 4)) * canvasEl.width,
+                y: ((p.a[4].y + p.b[4].y + p.a[8].y + p.b[8].y) / 4) * canvasEl.height
+            });
         }
-        return { nama: 'none' };
+
+        for (let i = 0; i < landmarks.length; i++) {
+            if (terpakai.has(i)) continue;
+            if (deteksiJempolBawah(landmarks[i])) {
+                hasil.push({ key: 't' + i, nama: 'hujan' });
+            } else if (deteksiRock(landmarks[i])) {
+                hasil.push({ key: 't' + i, nama: 'dj' });
+            }
+        }
+
+        return hasil.slice(0, MAKS_ORANG);
     }
 
-    function perbaruiBadge(nama) {
-        if (!badgeEl) return;
-        if (LABEL[nama]) {
-            badgeEl.hidden = false;
-            badgeEl.querySelector('.reaksi-ikon').textContent = LABEL[nama][0];
-            badgeEl.querySelector('.reaksi-teks').textContent = LABEL[nama][1];
-        } else {
-            badgeEl.hidden = true;
-        }
+    function perbaruiBadges() {
+        if (!badgeWrap) return;
+        badgeWrap.innerHTML = '';
+        Object.keys(slot).forEach(function (key) {
+            const info = LABEL[slot[key].nama];
+            if (!info) return;
+            const el = document.createElement('div');
+            el.className = 'reaksi-badge';
+            const ikon = document.createElement('span');
+            ikon.className = 'reaksi-ikon';
+            ikon.textContent = info[0];
+            const teks = document.createElement('span');
+            teks.className = 'reaksi-teks';
+            teks.textContent = info[1];
+            el.appendChild(ikon);
+            el.appendChild(teks);
+            badgeWrap.appendChild(el);
+        });
     }
 
     function setStatus(teks) { if (statusEl) statusEl.textContent = teks; }
@@ -101,6 +125,52 @@
         if (w && h && (canvasEl.width !== w || canvasEl.height !== h)) {
             canvasEl.width = w;
             canvasEl.height = h;
+        }
+    }
+
+    function prosesDeteksi(daftar) {
+        const ditemukan = new Set();
+
+        daftar.forEach(function (d) {
+            ditemukan.add(d.key);
+            const k = kandidat[d.key] || { nama: d.nama, frames: 0, miss: 0, anchor: null };
+            if (k.nama === d.nama) k.frames++;
+            else { k.nama = d.nama; k.frames = 1; }
+            if (d.x != null) k.anchor = { x: d.x, y: d.y };
+            k.miss = 0;
+            kandidat[d.key] = k;
+
+            if (k.frames >= 3 && (!slot[d.key] || slot[d.key].nama !== d.nama)) {
+                slot[d.key] = {
+                    nama: d.nama,
+                    intensitas: 0,
+                    partikel: [],
+                    anchor: k.anchor
+                };
+                perbaruiBadges();
+            }
+            if (slot[d.key] && d.nama === 'love' && d.x != null) {
+                slot[d.key].anchor = { x: d.x, y: d.y };
+            }
+        });
+
+        Object.keys(kandidat).forEach(function (key) {
+            if (ditemukan.has(key)) return;
+            kandidat[key].miss = (kandidat[key].miss || 0) + 1;
+            if (kandidat[key].miss >= 4) {
+                delete kandidat[key];
+                delete slot[key];
+                perbaruiBadges();
+            }
+        });
+
+        const keys = Object.keys(slot);
+        if (keys.length > MAKS_ORANG) {
+            keys.slice(0, keys.length - MAKS_ORANG).forEach(function (k) {
+                delete slot[k];
+                delete kandidat[k];
+            });
+            perbaruiBadges();
         }
     }
 
@@ -118,41 +188,38 @@
         ctx.restore();
     }
 
-    function tambahPartikel(nama, hasil) {
+    function tambahPartikel(s) {
         const w = canvasEl.width, h = canvasEl.height;
-        if (nama === 'hujan') {
+        if (s.nama === 'hujan') {
             for (let i = 0; i < 5; i++) {
-                partikel.push({
+                s.partikel.push({
                     tipe: 'tetes', x: Math.random() * (w + 80) - 40, y: -20 - Math.random() * 60,
                     vx: -1.1 - Math.random() * 0.7, vy: 7 + Math.random() * 6,
                     panjang: 12 + Math.random() * 14, alpha: 0.35 + Math.random() * 0.5
                 });
             }
             if (Math.random() < 0.25) {
-                partikel.push({ tipe: 'ripple', x: Math.random() * w, y: h - 8 - Math.random() * 14, r: 2, alpha: 0.5 });
+                s.partikel.push({ tipe: 'ripple', x: Math.random() * w, y: h - 8 - Math.random() * 14, r: 2, alpha: 0.5 });
             }
-        } else if (nama === 'love') {
-            const x0 = hasil && hasil.x != null ? hasil.x : w / 2;
-            const y0 = hasil && hasil.y != null ? hasil.y : h * 0.5;
-            titikHati = { x: x0, y: y0 };
-            if (Math.random() < 0.65) {
-                const warna = ['#ff4d8d', '#ff7eb3', '#ff2d6f', '#ffd1e3'][Math.floor(Math.random() * 4)];
-                partikel.push({
-                    tipe: 'hati', x: x0 + (Math.random() - 0.5) * 36, y: y0,
-                    vx: (Math.random() - 0.5) * 1.2, vy: -1.6 - Math.random() * 1.8,
-                    ukuran: 8 + Math.random() * 10, warna: warna,
-                    ayunan: Math.random() * Math.PI * 2, alpha: 1
-                });
-            }
+        } else if (s.nama === 'love' && Math.random() < 0.65) {
+            const x0 = s.anchor ? s.anchor.x : w / 2;
+            const y0 = s.anchor ? s.anchor.y : h / 2;
+            const warna = ['#ff4d8d', '#ff7eb3', '#ff2d6f', '#ffd1e3'][Math.floor(Math.random() * 4)];
+            s.partikel.push({
+                tipe: 'hati', x: x0 + (Math.random() - 0.5) * 36, y: y0,
+                vx: (Math.random() - 0.5) * 1.2, vy: -1.6 - Math.random() * 1.8,
+                ukuran: 8 + Math.random() * 10, warna: warna,
+                ayunan: Math.random() * Math.PI * 2, alpha: 1
+            });
         }
     }
 
-    function gambarHujan(alpha) {
+    function gambarHujan(s, alpha, jumlah) {
         const w = canvasEl.width, h = canvasEl.height;
-        ctx.fillStyle = 'rgba(12, 35, 92, ' + (0.22 * alpha) + ')';
+        ctx.fillStyle = 'rgba(12, 35, 92, ' + (0.2 * alpha / Math.sqrt(jumlah)) + ')';
         ctx.fillRect(0, 0, w, h);
         ctx.lineCap = 'round';
-        partikel.forEach(function (p) {
+        s.partikel.forEach(function (p) {
             if (p.tipe === 'tetes') {
                 ctx.strokeStyle = 'rgba(174, 220, 255, ' + (p.alpha * alpha) + ')';
                 ctx.lineWidth = 1.6;
@@ -170,21 +237,20 @@
         });
     }
 
-    function gambarHatiEfek(alpha) {
-        const h = canvasEl.height;
-        if (titikHati) {
+    function gambarHatiEfek(s, alpha) {
+        if (s.anchor) {
             ctx.save();
             ctx.globalAlpha = 0.4 * alpha;
-            const grd = ctx.createRadialGradient(titikHati.x, titikHati.y, 4, titikHati.x, titikHati.y, 70);
+            const grd = ctx.createRadialGradient(s.anchor.x, s.anchor.y, 4, s.anchor.x, s.anchor.y, 70);
             grd.addColorStop(0, 'rgba(255, 77, 141, 0.55)');
             grd.addColorStop(1, 'rgba(255, 77, 141, 0)');
             ctx.fillStyle = grd;
             ctx.beginPath();
-            ctx.arc(titikHati.x, titikHati.y, 70, 0, Math.PI * 2);
+            ctx.arc(s.anchor.x, s.anchor.y, 70, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
         }
-        partikel.forEach(function (p) {
+        s.partikel.forEach(function (p) {
             gambarHati(p.x, p.y, p.ukuran, p.warna, p.alpha * alpha);
         });
     }
@@ -194,14 +260,15 @@
         return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
     }
 
-    function gambarDJ(alpha, t) {
+    function gambarDJ(alpha, t, indeks, jumlahDJ) {
         const w = canvasEl.width, h = canvasEl.height;
         const warna = ['#ff2d95', '#00e5ff', '#a855f7', '#ffe600', '#22ff88', '#ff5e3a', '#3b82f6', '#f472b6'];
         const bpm = 2.3;
         const ketukan = (t * bpm) % 1;
-        const denyut = Math.pow(1 - ketukan, 3); // pisisan tajam tiap ketukan
-        const pergantian = Math.floor(t * bpm / 2);
+        const denyut = Math.pow(1 - ketukan, 3);
+        const pergantian = Math.floor(t * bpm / 2) + indeks * 2;
         const panjang = Math.hypot(w, h) * 1.45;
+        const a = alpha / Math.sqrt(jumlahDJ);
 
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -211,16 +278,16 @@
         latar.addColorStop(0, rgba(warna[pergantian % warna.length], 0.45));
         latar.addColorStop(0.55, rgba(warna[(pergantian + 2) % warna.length], 0.18));
         latar.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = alpha * (0.35 + denyut * 0.4);
+        ctx.globalAlpha = a * (0.35 + denyut * 0.4);
         ctx.fillStyle = latar;
         ctx.fillRect(0, 0, w, h);
 
-        // 8 lampu sorot panggung yang menyapu bolak-balik (bebas, banyak, warna-warni)
+        // 8 lampu sorot panggung yang menyapu bolak-balik
         const jumlahLampu = 8;
         for (let i = 0; i < jumlahLampu; i++) {
             const sx = w * ((i + 0.5) / jumlahLampu);
             const sy = -14;
-            const arah = Math.PI / 2 + Math.sin(t * (1.5 + i * 0.31) + i * 1.4) * 0.85;
+            const arah = Math.PI / 2 + Math.sin(t * (1.5 + i * 0.31) + i * 1.4 + indeks) * 0.85;
             const lebar = 0.075 + 0.035 * denyut;
             const c = warna[(i + pergantian) % warna.length];
 
@@ -229,7 +296,7 @@
             kerucut.addColorStop(0.35, rgba(c, 0.42));
             kerucut.addColorStop(0.75, rgba(c, 0.12));
             kerucut.addColorStop(1, rgba(c, 0));
-            ctx.globalAlpha = alpha * (0.55 + denyut * 0.35);
+            ctx.globalAlpha = a * (0.55 + denyut * 0.35);
             ctx.fillStyle = kerucut;
             ctx.beginPath();
             ctx.moveTo(sx, sy);
@@ -237,8 +304,7 @@
             ctx.closePath();
             ctx.fill();
 
-            // Inti sorotan putih terang
-            ctx.globalAlpha = alpha * (0.35 + denyut * 0.45);
+            ctx.globalAlpha = a * (0.35 + denyut * 0.45);
             ctx.fillStyle = 'rgba(255,255,255,0.35)';
             ctx.beginPath();
             ctx.moveTo(sx, sy);
@@ -246,27 +312,26 @@
             ctx.closePath();
             ctx.fill();
 
-            // Kepala lampu menyala
             const kepala = ctx.createRadialGradient(sx, 4, 1, sx, 4, 24);
             kepala.addColorStop(0, '#ffffff');
             kepala.addColorStop(0.35, c);
             kepala.addColorStop(1, rgba(c, 0));
-            ctx.globalAlpha = alpha;
+            ctx.globalAlpha = a;
             ctx.fillStyle = kepala;
             ctx.beginPath();
             ctx.arc(sx, 4, 24, 0, Math.PI * 2);
             ctx.fill();
         }
 
-        // Laser menyapu cepat dari kiri & kanan
+        // Laser menyapu cepat
         ctx.lineCap = 'round';
         for (let i = 0; i < 16; i++) {
             const kiri = i % 2 === 0;
             const sx = kiri ? 0 : w;
             const sy = h * (0.12 + (i % 4) * 0.12);
-            const sudut = (kiri ? 0 : Math.PI) + Math.sin(t * (2.6 + i * 0.17) + i) * 0.95;
+            const sudut = (kiri ? 0 : Math.PI) + Math.sin(t * (2.6 + i * 0.17) + i + indeks) * 0.95;
             const c = warna[(i + pergantian + 3) % warna.length];
-            ctx.globalAlpha = alpha * (0.35 + denyut * 0.5);
+            ctx.globalAlpha = a * (0.35 + denyut * 0.5);
             ctx.strokeStyle = rgba(c, 0.9);
             ctx.lineWidth = 2 + denyut * 1.5;
             ctx.beginPath();
@@ -275,9 +340,9 @@
             ctx.stroke();
         }
 
-        // Bola disko + percikan bintang berputar
+        // Bola disko + percikan bintang
         const bx = w / 2, by = 24, br = 16;
-        ctx.globalAlpha = alpha * 0.9;
+        ctx.globalAlpha = a * 0.9;
         const bola = ctx.createRadialGradient(bx, by, 2, bx, by, br);
         bola.addColorStop(0, '#ffffff');
         bola.addColorStop(0.6, '#cbd5e1');
@@ -288,11 +353,11 @@
         ctx.fill();
         for (let i = 0; i < 28; i++) {
             const sudut = (i / 28) * Math.PI * 2 + t * 1.4;
-            const jarak = br + ((i * 37) % 100) / 100 * Math.min(w, h) * 0.45;
-            const px = bx + Math.cos(sudut) * jarak;
-            const py = by + Math.sin(sudut) * jarak * 0.7 + ((i * 19) % 40);
+            const jarakBintang = br + ((i * 37) % 100) / 100 * Math.min(w, h) * 0.45;
+            const px = bx + Math.cos(sudut) * jarakBintang;
+            const py = by + Math.sin(sudut) * jarakBintang * 0.7 + ((i * 19) % 40);
             const kedip = 0.25 + 0.75 * Math.abs(Math.sin(t * 7 + i * 1.9));
-            ctx.globalAlpha = alpha * kedip * 0.85;
+            ctx.globalAlpha = a * kedip * 0.85;
             ctx.fillStyle = warna[(i + pergantian) % warna.length];
             ctx.beginPath();
             ctx.arc(px, py, 1.5 + kedip * 3, 0, Math.PI * 2);
@@ -301,13 +366,13 @@
 
         // Strobe singkat tiap ketukan kuat
         if (denyut > 0.82) {
-            ctx.globalAlpha = alpha * (denyut - 0.82) * 2.4;
+            ctx.globalAlpha = a * (denyut - 0.82) * 2.4;
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, w, h);
         }
 
-        // Equalizer tebal berglow di dasar
-        ctx.globalAlpha = alpha * 0.9;
+        // Equalizer tebal berglow
+        ctx.globalAlpha = a * 0.9;
         const jumlahBar = 24;
         const lebarBar = w / jumlahBar;
         for (let i = 0; i < jumlahBar; i++) {
@@ -324,33 +389,33 @@
     function gambar(t) {
         ukurKanvas();
         ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        const keys = Object.keys(slot);
+        const jumlahHujan = keys.filter(function (k) { return slot[k].nama === 'hujan'; }).length;
+        const jumlahDJ = keys.filter(function (k) { return slot[k].nama === 'dj'; }).length;
 
-        const target = efek === 'none' ? 0 : 1;
-        intensitas += (target - intensitas) * 0.16;
-        if (efek !== 'none') tambahPartikel(efek, titikHati && efek === 'love' ? { x: titikHati.x, y: titikHati.y } : null);
+        keys.forEach(function (key, indeks) {
+            const s = slot[key];
+            s.intensitas += (1 - s.intensitas) * 0.16;
+            tambahPartikel(s);
+            if (s.nama === 'hujan') gambarHujan(s, s.intensitas, jumlahHujan);
+            else if (s.nama === 'love') gambarHatiEfek(s, s.intensitas);
+            else if (s.nama === 'dj') gambarDJ(s.intensitas, t, indeks, jumlahDJ);
 
-        if (efek === 'hujan') gambarHujan(intensitas);
-        else if (efek === 'love') gambarHatiEfek(intensitas);
-        else if (efek === 'dj') gambarDJ(intensitas, t);
-
-        partikel = partikel.filter(function (p) {
-            if (p.tipe === 'tetes') {
-                p.x += p.vx; p.y += p.vy;
-                return p.y < canvasEl.height + 20;
-            }
-            if (p.tipe === 'ripple') {
-                p.r += 0.8; p.alpha -= 0.025;
-                return p.alpha > 0;
-            }
-            p.x += p.vx + Math.sin(t * 4 + p.ayunan) * 0.5;
-            p.y += p.vy;
-            p.alpha -= 0.012;
-            return p.alpha > 0 && p.y > -30;
+            s.partikel = s.partikel.filter(function (p) {
+                if (p.tipe === 'tetes') {
+                    p.x += p.vx; p.y += p.vy;
+                    return p.y < canvasEl.height + 20;
+                }
+                if (p.tipe === 'ripple') {
+                    p.r += 0.8; p.alpha -= 0.025;
+                    return p.alpha > 0;
+                }
+                p.x += p.vx + Math.sin(t * 4 + p.ayunan) * 0.5;
+                p.y += p.vy;
+                p.alpha -= 0.012;
+                return p.alpha > 0 && p.y > -30;
+            });
         });
-
-        if (efek === 'none' && intensitas < 0.02 && partikel.length === 0) {
-            ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-        }
     }
 
     function loop() {
@@ -362,23 +427,7 @@
         if (siap && landmarker) {
             try {
                 const hasil = landmarker.detectForVideo(videoEl, performance.now());
-                const d = deteksi(hasil.landmarks || []);
-                if (d.nama === kandidat) {
-                    frameKandidat++;
-                } else {
-                    kandidat = d.nama;
-                    frameKandidat = 1;
-                }
-                if (frameKandidat >= 3 && d.nama !== efek) {
-                    efek = d.nama;
-                    partikel = [];
-                    intensitas = 0;
-                    if (efek !== 'love') titikHati = null;
-                    perbaruiBadge(efek);
-                }
-                if (efek === 'love' && d.nama === 'love' && d.x != null) {
-                    titikHati = { x: d.x, y: d.y };
-                }
+                prosesDeteksi(deteksiSemua(hasil.landmarks || []));
             } catch (e) { /* abaikan frame error */ }
         }
         gambar(t);
@@ -392,21 +441,19 @@
         try {
             const mp = await import(CDN + '/vision_bundle.mjs');
             const vision = await mp.FilesetResolver.forVisionTasks(CDN + '/wasm');
+            const opsi = {
+                baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' },
+                runningMode: 'VIDEO', numHands: 6,
+                minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+            };
             try {
-                landmarker = await mp.HandLandmarker.createFromOptions(vision, {
-                    baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' },
-                    runningMode: 'VIDEO', numHands: 2,
-                    minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
-                });
+                landmarker = await mp.HandLandmarker.createFromOptions(vision, opsi);
             } catch (gpuErr) {
-                landmarker = await mp.HandLandmarker.createFromOptions(vision, {
-                    baseOptions: { modelAssetPath: MODEL, delegate: 'CPU' },
-                    runningMode: 'VIDEO', numHands: 2,
-                    minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
-                });
+                opsi.baseOptions = { modelAssetPath: MODEL, delegate: 'CPU' };
+                landmarker = await mp.HandLandmarker.createFromOptions(vision, opsi);
             }
             siap = true;
-            setStatus('Deteksi gerakan aktif: 👎 hujan · 🫶 hati · 🤘 DJ');
+            setStatus('Deteksi aktif (maks. 3 orang): 👎 hujan · 🫶 hati · 🤘 DJ');
             return true;
         } catch (e) {
             console.warn('AbsenReaksi gagal memuat model:', e);
@@ -418,8 +465,8 @@
     }
 
     window.AbsenReaksi = {
-        mulai: async function (video, canvas, badge, status) {
-            videoEl = video; canvasEl = canvas; badgeEl = badge; statusEl = status;
+        mulai: async function (video, canvas, badges, status) {
+            videoEl = video; canvasEl = canvas; badgeWrap = badges; statusEl = status;
             if (canvasEl) { ctx = canvasEl.getContext('2d'); ukurKanvas(); }
             if (rafId) cancelAnimationFrame(rafId);
             rafId = requestAnimationFrame(loop);
@@ -427,10 +474,9 @@
         },
         hentikan: function () {
             if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-            efek = 'none'; kandidat = 'none'; frameKandidat = 0; intensitas = 0;
-            partikel = []; titikHati = null;
+            slot = {}; kandidat = {};
             if (ctx && canvasEl) ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-            perbaruiBadge('none');
+            perbaruiBadges();
         }
     };
 })();
