@@ -57,6 +57,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('group-jadwal', GroupJadwalController::class)->except(['show', 'create', 'edit']);
         Route::resource('jadwal', JadwalController::class)->except(['show', 'create', 'edit']);
         Route::post('hari-libur/simpan-semua', [HariLiburController::class, 'simpanSemua'])->name('hari-libur.simpan-semua');
+        Route::post('hari-libur/simpan-semua-tahun', [HariLiburController::class, 'simpanSemuaTahun'])->name('hari-libur.simpan-semua-tahun');
         Route::resource('hari-libur', HariLiburController::class)->except(['show', 'create', 'edit']);
     });
 });

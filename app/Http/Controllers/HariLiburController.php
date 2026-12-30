@@ -25,8 +25,26 @@ class HariLiburController extends Controller
             'tahun' => ['required', 'integer', Rule::in(HariLiburNasional::tahunTersedia())],
         ]);
 
-        $katalog = HariLiburNasional::untukTahun((int) $data['tahun']);
-        $sudah = HariLibur::whereIn('tanggal', array_column($katalog, 'tanggal'))->pluck('tanggal')->map(fn ($t) => $t->format('Y-m-d'))->all();
+        $tahun = (int) $data['tahun'];
+
+        return response()->json($this->simpanKatalog(HariLiburNasional::untukTahun($tahun), "tahun {$tahun}"));
+    }
+
+    /** Simpan seluruh tanggal merah dari semua tahun yang ada di katalog (2026–2030). */
+    public function simpanSemuaTahun()
+    {
+        $tahun = HariLiburNasional::tahunTersedia();
+        $rentang = $tahun[0] . '–' . end($tahun);
+
+        return response()->json($this->simpanKatalog(HariLiburNasional::semua(), "tahun {$rentang}"));
+    }
+
+    private function simpanKatalog(array $katalog, string $label): array
+    {
+        $sudah = HariLibur::whereIn('tanggal', array_column($katalog, 'tanggal'))
+            ->pluck('tanggal')
+            ->map(fn ($t) => $t->format('Y-m-d'))
+            ->all();
 
         $ditambahkan = 0;
         foreach ($katalog as $item) {
@@ -44,15 +62,15 @@ class HariLiburController extends Controller
 
         $dilewati = count($katalog) - $ditambahkan;
         $pesan = $ditambahkan > 0
-            ? "Berhasil menyimpan {$ditambahkan} tanggal merah tahun {$data['tahun']}." . ($dilewati ? " ({$dilewati} sudah tercatat)" : '')
-            : "Semua tanggal merah tahun {$data['tahun']} sudah tercatat.";
+            ? "Berhasil menyimpan {$ditambahkan} tanggal merah {$label}." . ($dilewati ? " ({$dilewati} sudah tercatat)" : '')
+            : "Semua tanggal merah {$label} sudah tercatat.";
 
-        return response()->json([
+        return [
             'success' => true,
             'message' => $pesan,
             'ditambahkan' => $ditambahkan,
             'dilewati' => $dilewati,
-        ]);
+        ];
     }
 
     public function store(Request $request)

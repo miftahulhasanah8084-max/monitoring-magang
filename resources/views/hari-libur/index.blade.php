@@ -21,9 +21,14 @@
                 <h3><i class="ti ti-calendar-event" style="color:#dc2626;"></i> Kalender Tanggal Merah</h3>
                 <p class="kal-sub">Tanggal merah sudah tercatat — tinggal klik untuk langsung mengisi form.</p>
             </div>
-            <button type="button" class="btn btn-primary" id="btnSimpanSemua">
-                <i class="ti ti-checks"></i> Simpan Semua <span id="tahunSimpanSemua">{{ $tahunTersedia[0] }}</span>
-            </button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" id="btnSimpanSemua">
+                    <i class="ti ti-checks"></i> Simpan Semua <span id="tahunSimpanSemua">{{ $tahunTersedia[0] }}</span>
+                </button>
+                <button type="button" class="btn btn-secondary" id="btnSimpanSemuaTahun">
+                    <i class="ti ti-calendar-check"></i> Simpan Semua Tahun ({{ $tahunTersedia[0] }}–{{ end($tahunTersedia) }})
+                </button>
+            </div>
         </div>
 
         <div class="tahun-tabs" id="tahunTabs">
@@ -381,6 +386,16 @@
                     const payload = new FormData();
                     payload.set('tahun', tahun);
                     fetch(baseUrl + '/simpan-semua', { method: 'POST', body: payload, headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf } })
+                    .then(async function (res) { const data = await res.json().catch(function () { return null; }); if (!res.ok || !data || !data.success) { toast((data && data.message) || 'Gagal menyimpan tanggal merah.', 'error'); return; } toast(data.message); refreshTable(); })
+                    .catch(function () { toast('Gagal menyimpan tanggal merah.', 'error'); });
+                });
+            });
+
+            document.getElementById('btnSimpanSemuaTahun').addEventListener('click', function () {
+                const belum = katalog.filter(function (i) { return !tersimpanSet().has(i.tanggal); }).length;
+                konfirmasi('Simpan ' + belum + ' tanggal merah tahun ' + tahunTersedia[0] + '–' + tahunTersedia[tahunTersedia.length - 1] + ' yang belum tercatat ke daftar hari libur?', { ya: 'Ya, simpan semua tahun' }).then(function (ok) {
+                    if (!ok) return;
+                    fetch(baseUrl + '/simpan-semua-tahun', { method: 'POST', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf } })
                     .then(async function (res) { const data = await res.json().catch(function () { return null; }); if (!res.ok || !data || !data.success) { toast((data && data.message) || 'Gagal menyimpan tanggal merah.', 'error'); return; } toast(data.message); refreshTable(); })
                     .catch(function () { toast('Gagal menyimpan tanggal merah.', 'error'); });
                 });
