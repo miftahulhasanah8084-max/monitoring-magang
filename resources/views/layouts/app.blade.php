@@ -181,6 +181,11 @@
                 <a href="{{ route('group-jadwal.index') }}" class="{{ request()->routeIs('group-jadwal.*') ? 'active' : '' }}"><i class="ti ti-users-group"></i> <span class="label">Group Jadwal</span></a>
                 <a href="{{ route('jadwal.index') }}" class="{{ request()->routeIs('jadwal.*') ? 'active' : '' }}"><i class="ti ti-calendar-time"></i> <span class="label">Jadwal</span></a>
                 <a href="{{ route('hari-libur.index') }}" class="{{ request()->routeIs('hari-libur.*') ? 'active' : '' }}"><i class="ti ti-calendar-event"></i> <span class="label">Hari Libur</span></a>
+                <div class="menu-title">Pemantauan</div>
+                <a href="{{ route('pemantauan.index', ['tab' => 'absen']) }}" class="{{ request()->routeIs('pemantauan.index') && request()->query('tab', 'absen') === 'absen' ? 'active' : '' }}"><i class="ti ti-camera"></i> <span class="label">Absen &amp; Foto</span></a>
+                <a href="{{ route('pemantauan.index', ['tab' => 'izin']) }}" class="{{ request()->routeIs('pemantauan.index') && request()->query('tab') === 'izin' ? 'active' : '' }}"><i class="ti ti-file-description"></i> <span class="label">Izin / Sakit</span></a>
+                <a href="{{ route('pemantauan.index', ['tab' => 'jurnal']) }}" class="{{ request()->routeIs('pemantauan.index') && request()->query('tab') === 'jurnal' ? 'active' : '' }}"><i class="ti ti-notebook"></i> <span class="label">Jurnal Siswa</span></a>
+                <a href="{{ route('pemantauan.index', ['tab' => 'rekap']) }}" class="{{ request()->routeIs('pemantauan.index') && request()->query('tab') === 'rekap' ? 'active' : '' }}"><i class="ti ti-chart-bar"></i> <span class="label">Rekap Kehadiran</span></a>
                 <div class="menu-title">Pengguna</div>
                 <a href="{{ route('akun.index') }}" class="{{ request()->routeIs('akun.*') ? 'active' : '' }}"><i class="ti ti-user"></i> <span class="label">Akun</span></a>
             @elseif ($user->id_role == 2)

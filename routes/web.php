@@ -6,6 +6,7 @@ use App\Http\Controllers\GroupJadwalController;
 use App\Http\Controllers\HariLiburController;
 use App\Http\Controllers\InstansiController;
 use App\Http\Controllers\JadwalController;
+use App\Http\Controllers\PemantauanController;
 use App\Http\Controllers\SiswaController;
 use App\Http\Controllers\SiswaPortalController;
 use Illuminate\Support\Facades\Auth;
@@ -58,6 +59,9 @@ Route::middleware('auth')->group(function () {
         Route::resource('jadwal', JadwalController::class)->except(['show', 'create', 'edit']);
         Route::post('hari-libur/simpan-semua', [HariLiburController::class, 'simpanSemua'])->name('hari-libur.simpan-semua');
         Route::post('hari-libur/simpan-semua-tahun', [HariLiburController::class, 'simpanSemuaTahun'])->name('hari-libur.simpan-semua-tahun');
+        Route::get('pemantauan', [PemantauanController::class, 'index'])->name('pemantauan.index');
+        Route::patch('pemantauan/izin/{presensi}', [PemantauanController::class, 'putuskanIzin'])->name('pemantauan.izin.putuskan');
+        Route::patch('pemantauan/jurnal/{jurnal}', [PemantauanController::class, 'catatanJurnal'])->name('pemantauan.jurnal.catatan');
         Route::resource('hari-libur', HariLiburController::class)->except(['show', 'create', 'edit']);
     });
 });
