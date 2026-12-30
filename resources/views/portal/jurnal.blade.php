@@ -6,10 +6,9 @@
 
 @section('isi')
     <style>
-        .dua-kolom { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
-        .dua-kolom .card h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: #0b2a6b; }
-        .dua-kolom .card .sub { margin: 0 0 18px; font-size: 13px; color: #64748b; }
-        .label-kecil { display: block; font-size: 12px; font-weight: 700; color: #3b5bb0; margin-bottom: 5px; }
+        .kartu-jurnal { max-width: 820px; }
+        .kartu-jurnal h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: #0b2a6b; }
+        .kartu-jurnal .sub { margin: 0 0 18px; font-size: 13px; color: #64748b; }
         .jurnal-list { display: flex; flex-direction: column; }
         .jurnal-item { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start; padding: 14px 0; border-bottom: 1px solid #e8edf7; }
         .jurnal-item:last-child { border-bottom: 0; }
@@ -23,9 +22,11 @@
         .isi-sekarang:hover { text-decoration: underline; }
         .jurnal-modal { position: fixed; inset: 0; z-index: 1100; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(11,42,107,.45); backdrop-filter: blur(3px); }
         .jurnal-modal.show { display: flex; }
-        .jurnal-modal .modal-card { max-width: 500px; }
+        .jurnal-modal .modal-card { max-width: 680px; width: 100%; }
+        .jurnal-modal#modalCatatan { z-index: 1200; }
+        .jurnal-modal#modalCatatan .modal-card { max-width: 500px; }
+        .daftar-scroll { max-height: 55vh; overflow: auto; padding-right: 4px; }
         .catatan-isi { background: #f4f8ff; border: 1px solid #e3ecff; border-radius: 12px; padding: 14px 16px; white-space: pre-line; font-size: 14px; line-height: 1.6; color: #1e293b; }
-        @media (max-width: 980px) { .dua-kolom { grid-template-columns: 1fr; } }
     </style>
 
     <div class="page-head">
@@ -33,38 +34,48 @@
             <h2>Jurnal harian</h2>
             <p>Catat kegiatan magangmu, satu jurnal per hari</p>
         </div>
-        <button type="button" class="btn btn-primary" id="btnIsiJurnal"><i class="ti ti-pencil"></i> Isi jurnal</button>
+        <button type="button" class="btn btn-primary" id="btnLihatSebelumnya"><i class="ti ti-history"></i> Lihat jurnal sebelumnya</button>
     </div>
 
-    <div class="dua-kolom">
-        <div class="card" id="kartuForm">
-            <h3>Isi jurnal</h3>
-            <p class="sub">Satu jurnal per tanggal. Pilih tanggal yang belum diisi untuk menambah jurnal baru.</p>
-            <div class="alert alert-error form-error" id="errJurnal"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span id="errJurnalPesan"></span></div>
-            <form id="formJurnal" method="POST" action="{{ route('portal.jurnal.simpan') }}">
-                @csrf
-                <input type="hidden" id="f_id_jurnal">
-                <div class="form-grid" style="grid-template-columns:1fr;">
-                    <div class="field-group">
-                        <label for="f_tanggal">Tanggal <span class="req">*</span></label>
-                        <input type="date" id="f_tanggal" name="tanggal" value="{{ \Carbon\Carbon::now()->toDateString() }}" min="2026-01-01" max="2030-12-31" required>
-                    </div>
-                    <div class="field-group">
-                        <label for="f_kegiatan">Kegiatan hari ini <span class="req">*</span></label>
-                        <textarea id="f_kegiatan" name="kegiatan" rows="7" required minlength="5" maxlength="5000" placeholder="Tuliskan kegiatan magangmu hari ini..." style="width:100%;padding:12px 14px;border:1.5px solid #c7d2fe;border-radius:11px;font:14px 'Plus Jakarta Sans',Arial,sans-serif;color:#0b2a6b;resize:vertical;"></textarea>
-                    </div>
+    <div class="card kartu-jurnal" id="kartuForm">
+        <h3>Isi jurnal</h3>
+        <p class="sub">Satu jurnal per tanggal. Pilih tanggal yang belum diisi untuk menambah jurnal baru.</p>
+        <div class="alert alert-error form-error" id="errJurnal"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span id="errJurnalPesan"></span></div>
+        <form id="formJurnal" method="POST" action="{{ route('portal.jurnal.simpan') }}">
+            @csrf
+            <input type="hidden" id="f_id_jurnal">
+            <div class="form-grid" style="grid-template-columns:1fr;">
+                <div class="field-group">
+                    <label for="f_tanggal">Tanggal <span class="req">*</span></label>
+                    <input type="date" id="f_tanggal" name="tanggal" value="{{ \Carbon\Carbon::now()->toDateString() }}" min="2026-01-01" max="2030-12-31" required>
                 </div>
-                <div class="form-actions">
-                    <button type="submit" class="btn btn-primary" id="btnSimpanJurnal"><i class="ti ti-plus"></i> Tambah jurnal</button>
-                    <button type="button" class="btn btn-secondary" id="btnBatalUbah" hidden>Batal ubah</button>
+                <div class="field-group">
+                    <label for="f_kegiatan">Kegiatan hari ini <span class="req">*</span></label>
+                    <textarea id="f_kegiatan" name="kegiatan" rows="7" required minlength="5" maxlength="5000" placeholder="Tuliskan kegiatan magangmu hari ini..." style="width:100%;padding:12px 14px;border:1.5px solid #c7d2fe;border-radius:11px;font:14px 'Plus Jakarta Sans',Arial,sans-serif;color:#0b2a6b;resize:vertical;"></textarea>
                 </div>
-            </form>
-        </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btnSimpanJurnal"><i class="ti ti-plus"></i> Tambah jurnal</button>
+                <button type="button" class="btn btn-secondary" id="btnBatalUbah" hidden>Batal ubah</button>
+            </div>
+        </form>
+    </div>
 
-        <div class="card">
-            <h3>Jurnal sebelumnya</h3>
-            <p class="sub">Riwayat kegiatan harian dan catatan dari pembimbing</p>
-            <div class="jurnal-list" id="daftarJurnal"></div>
+    <div class="jurnal-modal" id="modalSebelumnya" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="judulSebelumnya">
+            <div class="modal-head">
+                <div>
+                    <h3 id="judulSebelumnya">Jurnal sebelumnya</h3>
+                    <p>Riwayat kegiatan harian dan catatan dari pembimbing</p>
+                </div>
+                <button type="button" class="modal-close" id="btnTutupSebelumnya" aria-label="Tutup"><i class="ti ti-x"></i></button>
+            </div>
+            <div class="daftar-scroll">
+                <div class="jurnal-list" id="daftarJurnal"></div>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-primary" id="btnTutupSebelumnya2">Tutup</button>
+            </div>
         </div>
     </div>
 
@@ -97,7 +108,8 @@
             const btnSimpan = document.getElementById('btnSimpanJurnal');
             const btnBatalUbah = document.getElementById('btnBatalUbah');
             const daftar = document.getElementById('daftarJurnal');
-            const modal = document.getElementById('modalCatatan');
+            const modalSebelumnya = document.getElementById('modalSebelumnya');
+            const modalCatatan = document.getElementById('modalCatatan');
             const hariIni = '{{ \Carbon\Carbon::now()->toDateString() }}';
             let dataSekarang = @json($daftarJurnal);
 
@@ -111,7 +123,9 @@
                 document.getElementById('errJurnal').classList.add('show');
             }
             function sembunyikanError() { document.getElementById('errJurnal').classList.remove('show'); }
-            function tutupModal() { modal.classList.remove('show'); modal.setAttribute('aria-hidden', 'true'); }
+            function bukaModal(el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
+            function tutupModal(el) { el.classList.remove('show'); el.setAttribute('aria-hidden', 'true'); }
+            function tutupSemuaModal() { tutupModal(modalCatatan); tutupModal(modalSebelumnya); }
 
             function renderBaris(b) {
                 const keg = b.kegiatan
@@ -162,20 +176,25 @@
                 inputKegiatan.focus();
             }
 
+            document.getElementById('btnLihatSebelumnya').addEventListener('click', function () {
+                renderDaftar();
+                bukaModal(modalSebelumnya);
+            });
             btnBatalUbah.addEventListener('click', function () {
                 inputTanggal.readOnly = false;
                 modeTambah();
             });
-            document.getElementById('btnIsiJurnal').addEventListener('click', function () {
-                inputTanggal.readOnly = false;
-                modeTambah();
-                document.getElementById('kartuForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
-                inputKegiatan.focus();
+            document.getElementById('btnTutupSebelumnya').addEventListener('click', function () { tutupModal(modalSebelumnya); });
+            document.getElementById('btnTutupSebelumnya2').addEventListener('click', function () { tutupModal(modalSebelumnya); });
+            document.getElementById('btnTutupCatatan').addEventListener('click', function () { tutupModal(modalCatatan); });
+            document.getElementById('btnTutupCatatan2').addEventListener('click', function () { tutupModal(modalCatatan); });
+            modalSebelumnya.addEventListener('click', function (e) { if (e.target === modalSebelumnya) tutupModal(modalSebelumnya); });
+            modalCatatan.addEventListener('click', function (e) { if (e.target === modalCatatan) tutupModal(modalCatatan); });
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape') return;
+                if (modalCatatan.classList.contains('show')) tutupModal(modalCatatan);
+                else if (modalSebelumnya.classList.contains('show')) tutupModal(modalSebelumnya);
             });
-            document.getElementById('btnTutupCatatan').addEventListener('click', tutupModal);
-            document.getElementById('btnTutupCatatan2').addEventListener('click', tutupModal);
-            modal.addEventListener('click', function (e) { if (e.target === modal) tutupModal(); });
-            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') tutupModal(); });
 
             form.addEventListener('submit', async function (e) {
                 e.preventDefault();
@@ -221,6 +240,7 @@
                 const aksi = btn.getAttribute('data-aksi');
 
                 if (aksi === 'isi') {
+                    tutupSemuaModal();
                     inputTanggal.readOnly = false;
                     modeTambah();
                     inputTanggal.value = tgl;
@@ -229,14 +249,14 @@
                     return;
                 }
                 if (aksi === 'ubah') {
+                    tutupSemuaModal();
                     modeUbah(b);
                     return;
                 }
                 document.getElementById('judulCatatan').textContent = 'Catatan pembimbing';
                 document.getElementById('subCatatan').textContent = b.tanggal_lengkap;
                 document.getElementById('isiCatatan').textContent = b.catatan_pembimbing || '-';
-                modal.classList.add('show');
-                modal.setAttribute('aria-hidden', 'false');
+                bukaModal(modalCatatan);
             });
 
             renderDaftar();
