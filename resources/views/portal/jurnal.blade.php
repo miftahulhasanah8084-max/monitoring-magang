@@ -6,8 +6,7 @@
 
 @section('isi')
     <style>
-        .kartu-jurnal { width: 100%; margin: 18px auto 0; }
-        .kartu-jurnal-isi { max-width: 900px; margin: 0 auto; }
+        .kartu-jurnal { max-width: 720px; margin: 18px auto 0; }
         .kartu-jurnal h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: #0b2a6b; }
         .kartu-jurnal .sub { margin: 0 0 18px; font-size: 13px; color: #64748b; }
         .jurnal-list { display: flex; flex-direction: column; }
@@ -39,29 +38,27 @@
     </div>
 
     <div class="card kartu-jurnal" id="kartuForm">
-        <div class="kartu-jurnal-isi">
-            <h3>Isi jurnal</h3>
-            <p class="sub">Satu jurnal per tanggal. Pilih tanggal yang belum diisi untuk menambah jurnal baru.</p>
-            <div class="alert alert-error form-error" id="errJurnal"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span id="errJurnalPesan"></span></div>
-            <form id="formJurnal" method="POST" action="{{ route('portal.jurnal.simpan') }}">
-                @csrf
-                <input type="hidden" id="f_id_jurnal">
-                <div class="form-grid" style="grid-template-columns:1fr;">
-                    <div class="field-group">
-                        <label for="f_tanggal">Tanggal <span class="req">*</span></label>
-                        <input type="date" id="f_tanggal" name="tanggal" value="{{ \Carbon\Carbon::now()->toDateString() }}" min="2026-01-01" max="2030-12-31" required>
-                    </div>
-                    <div class="field-group">
-                        <label for="f_kegiatan">Kegiatan hari ini <span class="req">*</span></label>
-                        <textarea id="f_kegiatan" name="kegiatan" rows="9" required minlength="5" maxlength="5000" placeholder="Tuliskan kegiatan magangmu hari ini..." style="width:100%;padding:12px 14px;border:1.5px solid #c7d2fe;border-radius:11px;font:14px 'Plus Jakarta Sans',Arial,sans-serif;color:#0b2a6b;resize:vertical;"></textarea>
-                    </div>
+        <h3>Isi jurnal</h3>
+        <p class="sub">Satu jurnal per tanggal. Pilih tanggal yang belum diisi untuk menambah jurnal baru.</p>
+        <div class="alert alert-error form-error" id="errJurnal"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span id="errJurnalPesan"></span></div>
+        <form id="formJurnal" method="POST" action="{{ route('portal.jurnal.simpan') }}">
+            @csrf
+            <input type="hidden" id="f_id_jurnal">
+            <div class="form-grid" style="grid-template-columns:1fr;">
+                <div class="field-group">
+                    <label for="f_tanggal">Tanggal <span class="req">*</span></label>
+                    <input type="date" id="f_tanggal" name="tanggal" value="{{ \Carbon\Carbon::now()->toDateString() }}" min="2026-01-01" max="2030-12-31" required>
                 </div>
-                <div class="form-actions">
-                    <button type="submit" class="btn btn-primary" id="btnSimpanJurnal"><i class="ti ti-plus"></i> Tambah jurnal</button>
-                    <button type="button" class="btn btn-secondary" id="btnBatalUbah" hidden>Batal ubah</button>
+                <div class="field-group">
+                    <label for="f_kegiatan">Kegiatan hari ini <span class="req">*</span></label>
+                    <textarea id="f_kegiatan" name="kegiatan" rows="7" required minlength="5" maxlength="5000" placeholder="Tuliskan kegiatan magangmu hari ini..." style="width:100%;padding:12px 14px;border:1.5px solid #c7d2fe;border-radius:11px;font:14px 'Plus Jakarta Sans',Arial,sans-serif;color:#0b2a6b;resize:vertical;"></textarea>
                 </div>
-            </form>
-        </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btnSimpanJurnal"><i class="ti ti-plus"></i> Tambah jurnal</button>
+                <button type="button" class="btn btn-secondary" id="btnBatalUbah" hidden>Batal ubah</button>
+            </div>
+        </form>
     </div>
 
     <div class="jurnal-modal" id="modalSebelumnya" aria-hidden="true">
