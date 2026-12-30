@@ -25,7 +25,9 @@
         .absen-panel .sub { margin: 6px 0 0; font-size: 13px; color: #64748b; }
 
         .kamera-stage { position: relative; margin-top: 18px; border-radius: 16px; overflow: hidden; background: #0b2a6b; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; border: 2px solid #dbe6ff; }
-        .kamera-stage video, .kamera-stage img { width: 100%; height: 100%; object-fit: cover; display: block; transform: none; }
+        /* Kamera depan biasanya sudah di-mirror driver/browser: balik video, dan foto hasil tangkapan sudah dibalik di canvas */
+        .kamera-stage video, .kamera-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .kamera-stage video { transform: scaleX(-1); }
         .kamera-stage video[hidden], .kamera-stage img[hidden] { display: none; }
         .kamera-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #c7d6f2; text-align: center; padding: 20px; }
         .kamera-placeholder[hidden] { display: none; }
@@ -300,7 +302,10 @@
         const skala = Math.min(1, 1280 / video.videoWidth);
         canvas.width = Math.round(video.videoWidth * skala);
         canvas.height = Math.round(video.videoHeight * skala);
-        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        const ctx = canvas.getContext('2d');
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         canvas.toBlob(function (blob) {
             if (!blob) { tampilkanAlert('Gagal mengambil foto. Coba lagi.'); return; }
             tampilkanPreview(new File([blob], 'absen-wajah.jpg', { type: 'image/jpeg' }));
