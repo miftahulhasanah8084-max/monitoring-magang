@@ -39,22 +39,24 @@
     <div class="dua-kolom">
         <div class="card" id="kartuForm">
             <h3>Isi jurnal</h3>
-            <p class="sub">Tuliskan kegiatan yang kamu kerjakan pada tanggal yang dipilih</p>
+            <p class="sub">Satu jurnal per tanggal. Pilih tanggal yang belum diisi untuk menambah jurnal baru.</p>
             <div class="alert alert-error form-error" id="errJurnal"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span id="errJurnalPesan"></span></div>
             <form id="formJurnal" method="POST" action="{{ route('portal.jurnal.simpan') }}">
                 @csrf
+                <input type="hidden" id="f_id_jurnal">
                 <div class="form-grid" style="grid-template-columns:1fr;">
                     <div class="field-group">
                         <label for="f_tanggal">Tanggal <span class="req">*</span></label>
-                        <input type="date" id="f_tanggal" name="tanggal" value="{{ $jurnalHariIni ? $jurnalHariIni->tanggal->toDateString() : \Carbon\Carbon::now()->toDateString() }}" max="{{ \Carbon\Carbon::now()->toDateString() }}" required>
+                        <input type="date" id="f_tanggal" name="tanggal" value="{{ \Carbon\Carbon::now()->toDateString() }}" max="{{ \Carbon\Carbon::now()->toDateString() }}" required>
                     </div>
                     <div class="field-group">
                         <label for="f_kegiatan">Kegiatan hari ini <span class="req">*</span></label>
-                        <textarea id="f_kegiatan" name="kegiatan" rows="7" required minlength="5" maxlength="5000" placeholder="Tuliskan kegiatan magangmu hari ini..." style="width:100%;padding:12px 14px;border:1.5px solid #c7d2fe;border-radius:11px;font:14px 'Plus Jakarta Sans',Arial,sans-serif;color:#0b2a6b;resize:vertical;">{{ old('kegiatan', $jurnalHariIni?->kegiatan) }}</textarea>
+                        <textarea id="f_kegiatan" name="kegiatan" rows="7" required minlength="5" maxlength="5000" placeholder="Tuliskan kegiatan magangmu hari ini..." style="width:100%;padding:12px 14px;border:1.5px solid #c7d2fe;border-radius:11px;font:14px 'Plus Jakarta Sans',Arial,sans-serif;color:#0b2a6b;resize:vertical;"></textarea>
                     </div>
                 </div>
                 <div class="form-actions">
                     <button type="submit" class="btn btn-primary" id="btnSimpanJurnal"><i class="ti ti-plus"></i> Tambah jurnal</button>
+                    <button type="button" class="btn btn-secondary" id="btnBatalUbah" hidden>Batal ubah</button>
                 </div>
             </form>
         </div>
@@ -87,13 +89,17 @@
     <script>
         (function () {
             const csrf = document.querySelector('meta[name="csrf-token"]').content;
+            const routeJurnal = '{{ route('portal.jurnal') }}';
             const form = document.getElementById('formJurnal');
+            const inputId = document.getElementById('f_id_jurnal');
             const inputTanggal = document.getElementById('f_tanggal');
             const inputKegiatan = document.getElementById('f_kegiatan');
+            const btnSimpan = document.getElementById('btnSimpanJurnal');
+            const btnBatalUbah = document.getElementById('btnBatalUbah');
             const daftar = document.getElementById('daftarJurnal');
             const modal = document.getElementById('modalCatatan');
             const hariIni = '{{ \Carbon\Carbon::now()->toDateString() }}';
-            let dataSekarang = @json($daftarSebelumnya);
+            let dataSekarang = @json($daftarJurnal);
 
             function aman(text) {
                 return String(text ?? '').replace(/[&<>"']/g, function (c) {
@@ -111,25 +117,58 @@
                 const keg = b.kegiatan
                     ? '<div class="j-keg">' + aman(b.kegiatan) + '</div>'
                     : '<div class="j-keg kosong">Belum diisi</div>';
-                const cat = b.ada_catatan
-                    ? '<button type="button" class="catatan-badge" data-aksi="catatan" data-tanggal="' + aman(b.tanggal_iso) + '"><i class="ti ti-message-circle"></i> Ada catatan</button>'
-                    : (b.kegiatan ? '<span style="color:#94a3b8;font-size:12px;">Belum ada catatan</span>' :
-                        '<button type="button" class="isi-sekarang" data-aksi="isi" data-tanggal="' + aman(b.tanggal_iso) + '">Isi sekarang</button>');
+                let cat = '';
+                if (b.ada_catatan) {
+                    cat = '<button type="button" class="catatan-badge" data-aksi="catatan" data-tanggal="' + aman(b.tanggal_iso) + '"><i class="ti ti-message-circle"></i> Ada catatan</button>';
+                } else if (b.kegiatan) {
+                    cat = '<span style="color:#94a3b8;font-size:12px;">Belum ada catatan</span>';
+                } else {
+                    cat = '<button type="button" class="isi-sekarang" data-aksi="isi" data-tanggal="' + aman(b.tanggal_iso) + '">Isi sekarang</button>';
+                }
+                const ubah = b.id_jurnal
+                    ? '<div style="margin-top:6px;"><button type="button" class="isi-sekarang" data-aksi="ubah" data-tanggal="' + aman(b.tanggal_iso) + '"><i class="ti ti-pencil"></i> Ubah</button></div>'
+                    : '';
 
                 return '<div class="jurnal-item">' +
                     '<div class="j-tgl" title="' + aman(b.tanggal_lengkap) + '">' + aman(b.tanggal_pendek) + '</div>' +
                     keg +
-                    '<div class="j-cat">' + cat + '</div>' +
+                    '<div class="j-cat">' + cat + ubah + '</div>' +
                     '</div>';
             }
 
             function renderDaftar() {
                 daftar.innerHTML = dataSekarang.length
                     ? dataSekarang.map(renderBaris).join('')
-                    : '<div class="empty">Belum ada jurnal sebelumnya.</div>';
+                    : '<div class="empty">Belum ada jurnal.</div>';
             }
 
+            function modeTambah() {
+                inputId.value = '';
+                form.reset();
+                inputTanggal.value = hariIni;
+                btnSimpan.innerHTML = '<i class="ti ti-plus"></i> Tambah jurnal';
+                btnBatalUbah.hidden = true;
+                sembunyikanError();
+            }
+            function modeUbah(b) {
+                inputId.value = b.id_jurnal;
+                inputTanggal.value = b.tanggal_iso;
+                inputTanggal.readOnly = true;
+                inputKegiatan.value = b.kegiatan;
+                btnSimpan.innerHTML = '<i class="ti ti-device-floppy"></i> Simpan perubahan';
+                btnBatalUbah.hidden = false;
+                sembunyikanError();
+                document.getElementById('kartuForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                inputKegiatan.focus();
+            }
+
+            btnBatalUbah.addEventListener('click', function () {
+                inputTanggal.readOnly = false;
+                modeTambah();
+            });
             document.getElementById('btnIsiJurnal').addEventListener('click', function () {
+                inputTanggal.readOnly = false;
+                modeTambah();
                 document.getElementById('kartuForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
                 inputKegiatan.focus();
             });
@@ -141,11 +180,11 @@
             form.addEventListener('submit', async function (e) {
                 e.preventDefault();
                 sembunyikanError();
-                const btn = document.getElementById('btnSimpanJurnal');
-                btn.disabled = true;
+                const id = inputId.value;
+                btnSimpan.disabled = true;
                 try {
-                    const res = await fetch(form.action, {
-                        method: 'POST',
+                    const res = await fetch(id ? routeJurnal + '/' + id : form.action, {
+                        method: id ? 'PATCH' : 'POST',
                         headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
                         body: new FormData(form),
                     });
@@ -157,19 +196,19 @@
                         return;
                     }
                     const b = data.baris;
-                    if (b.tanggal_iso < hariIni) {
-                        const idx = dataSekarang.findIndex(function (x) { return x.tanggal_iso === b.tanggal_iso; });
-                        if (idx >= 0) dataSekarang[idx] = b;
-                        else dataSekarang.push(b);
-                        dataSekarang.sort(function (x, y) { return y.tanggal_iso.localeCompare(x.tanggal_iso); });
-                        dataSekarang = dataSekarang.slice(0, 10);
-                        renderDaftar();
-                    }
+                    const idx = dataSekarang.findIndex(function (x) { return x.tanggal_iso === b.tanggal_iso; });
+                    if (idx >= 0) dataSekarang[idx] = b;
+                    else dataSekarang.push(b);
+                    dataSekarang.sort(function (x, y) { return y.tanggal_iso.localeCompare(x.tanggal_iso); });
+                    dataSekarang = dataSekarang.slice(0, 12);
+                    renderDaftar();
+                    inputTanggal.readOnly = false;
+                    modeTambah();
                     window.notifikasi(data.message);
                 } catch (err) {
                     tampilError('Koneksi bermasalah. Coba lagi.');
                 } finally {
-                    btn.disabled = false;
+                    btnSimpan.disabled = false;
                 }
             });
 
@@ -179,12 +218,18 @@
                 const tgl = btn.getAttribute('data-tanggal');
                 const b = dataSekarang.find(function (x) { return x.tanggal_iso === tgl; });
                 if (!b) return;
+                const aksi = btn.getAttribute('data-aksi');
 
-                if (btn.getAttribute('data-aksi') === 'isi') {
+                if (aksi === 'isi') {
+                    inputTanggal.readOnly = false;
+                    modeTambah();
                     inputTanggal.value = tgl;
-                    inputKegiatan.value = '';
                     document.getElementById('kartuForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
                     inputKegiatan.focus();
+                    return;
+                }
+                if (aksi === 'ubah') {
+                    modeUbah(b);
                     return;
                 }
                 document.getElementById('judulCatatan').textContent = 'Catatan pembimbing';

@@ -453,36 +453,23 @@ class SiswaPortalController extends Controller
             )
             : collect();
 
-        $hariIni = Carbon::now()->toDateString();
-        $jurnalHariIni = $semua->get($hariIni);
-
         $tanggalDaftar = [];
-        for ($i = 1; $i <= 8; $i++) {
+        for ($i = 0; $i < 10; $i++) {
             $tanggalDaftar[Carbon::now()->subDays($i)->toDateString()] = true;
         }
         foreach ($semua->keys() as $tgl) {
-            if ($tgl < $hariIni) {
-                $tanggalDaftar[$tgl] = true;
-            }
+            $tanggalDaftar[$tgl] = true;
         }
         krsort($tanggalDaftar);
 
-        $daftarSebelumnya = [];
-        foreach (array_slice(array_keys($tanggalDaftar), 0, 10) as $tglIso) {
+        $daftarJurnal = [];
+        foreach (array_slice(array_keys($tanggalDaftar), 0, 12) as $tglIso) {
             $t = Carbon::parse($tglIso);
             $j = $semua->get($tglIso);
-            $daftarSebelumnya[] = [
-                'tanggal_iso' => $tglIso,
-                'tanggal_pendek' => $t->translatedFormat('d M'),
-                'tanggal_lengkap' => $t->translatedFormat('l, d F Y'),
-                'kegiatan' => $j?->kegiatan,
-                'catatan_pembimbing' => $j?->catatan_pembimbing,
-                'ada_catatan' => (bool) $j?->catatan_pembimbing,
-                'id_jurnal' => $j?->id_jurnal,
-            ];
+            $daftarJurnal[] = $this->formatJurnalSiswa($t, $j);
         }
 
-        return view('portal.jurnal', compact('user', 'siswa', 'jurnalHariIni', 'daftarSebelumnya'));
+        return view('portal.jurnal', compact('user', 'siswa', 'daftarJurnal'));
     }
 
     public function simpanJurnal(Request $request): JsonResponse
@@ -501,44 +488,78 @@ class SiswaPortalController extends Controller
             'tanggal.required' => 'Tanggal wajib diisi.',
             'tanggal.date' => 'Format tanggal tidak valid.',
             'tanggal.before_or_equal' => 'Jurnal tidak bisa diisi untuk tanggal di masa depan.',
-            'kegiatan.required' => 'Kegiatan hari ini wajib diisi.',
+            'kegiatan.required' => 'Kegiatan wajib diisi.',
             'kegiatan.min' => 'Kegiatan minimal 5 karakter.',
             'kegiatan.max' => 'Kegiatan maksimal 5000 karakter.',
         ]);
 
-        $tanggal = Carbon::parse($data['tanggal'])->toDateString();
-        $jurnal = Jurnal::where('id_siswa', $siswa->id_siswa)->where('tanggal', $tanggal)->first();
-        $baru = ! $jurnal;
-
-        if ($baru) {
-            $jurnal = Jurnal::create([
-                'id_siswa' => $siswa->id_siswa,
-                'tanggal' => $tanggal,
-                'kegiatan' => trim($data['kegiatan']),
-                'created_by' => $user->id_users,
-                'updated_by' => $user->id_users,
-            ]);
-        } else {
-            $jurnal->update([
-                'kegiatan' => trim($data['kegiatan']),
-                'updated_by' => $user->id_users,
-            ]);
+        $tanggal = Carbon::parse($data['tanggal']);
+        $sudahAda = Jurnal::where('id_siswa', $siswa->id_siswa)->where('tanggal', $tanggal->toDateString())->exists();
+        if ($sudahAda) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Jurnal untuk tanggal ini sudah ada. Pilih tanggal lain atau gunakan tombol Ubah pada daftar.',
+            ], 422);
         }
+
+        $jurnal = Jurnal::create([
+            'id_siswa' => $siswa->id_siswa,
+            'tanggal' => $tanggal->toDateString(),
+            'kegiatan' => trim($data['kegiatan']),
+            'created_by' => $user->id_users,
+            'updated_by' => $user->id_users,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Jurnal berhasil ditambahkan.',
+            'baris' => $this->formatJurnalSiswa($tanggal, $jurnal),
+        ]);
+    }
+
+    public function updateJurnal(Request $request, Jurnal $jurnal): JsonResponse
+    {
+        /** @var User $user */
+        $user = auth()->user();
+        $siswa = $user->siswa;
+        if (! $siswa || (int) $jurnal->id_siswa !== (int) $siswa->id_siswa) {
+            return response()->json(['success' => false, 'message' => 'Jurnal tidak ditemukan.'], 404);
+        }
+
+        $data = $request->validate([
+            'kegiatan' => ['required', 'string', 'min:5', 'max:5000'],
+        ], [
+            'kegiatan.required' => 'Kegiatan wajib diisi.',
+            'kegiatan.min' => 'Kegiatan minimal 5 karakter.',
+            'kegiatan.max' => 'Kegiatan maksimal 5000 karakter.',
+        ]);
+
+        $jurnal->update([
+            'kegiatan' => trim($data['kegiatan']),
+            'updated_by' => $user->id_users,
+        ]);
 
         Carbon::setLocale('id');
         return response()->json([
             'success' => true,
-            'message' => $baru ? 'Jurnal berhasil disimpan.' : 'Jurnal berhasil diperbarui.',
-            'baris' => [
-                'id_jurnal' => (int) $jurnal->id_jurnal,
-                'tanggal_iso' => $tanggal,
-                'tanggal_pendek' => Carbon::parse($tanggal)->translatedFormat('d M'),
-                'tanggal_lengkap' => Carbon::parse($tanggal)->translatedFormat('l, d F Y'),
-                'kegiatan' => $jurnal->kegiatan,
-                'catatan_pembimbing' => $jurnal->catatan_pembimbing,
-                'ada_catatan' => (bool) $jurnal->catatan_pembimbing,
-            ],
+            'message' => 'Jurnal berhasil diperbarui.',
+            'baris' => $this->formatJurnalSiswa(Carbon::parse($jurnal->tanggal), $jurnal->fresh()),
         ]);
+    }
+
+    private function formatJurnalSiswa(Carbon $tanggal, ?Jurnal $jurnal): array
+    {
+        Carbon::setLocale('id');
+
+        return [
+            'id_jurnal' => $jurnal?->id_jurnal,
+            'tanggal_iso' => $tanggal->toDateString(),
+            'tanggal_pendek' => $tanggal->translatedFormat('d M'),
+            'tanggal_lengkap' => $tanggal->translatedFormat('l, d F Y'),
+            'kegiatan' => $jurnal?->kegiatan,
+            'catatan_pembimbing' => $jurnal?->catatan_pembimbing,
+            'ada_catatan' => (bool) $jurnal?->catatan_pembimbing,
+        ];
     }
 
     public function profil()

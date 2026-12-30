@@ -43,6 +43,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/izin/{presensi}', [SiswaPortalController::class, 'batalkanIzin'])->name('izin.batalkan');
         Route::get('/jurnal', [SiswaPortalController::class, 'jurnal'])->name('jurnal');
         Route::post('/jurnal', [SiswaPortalController::class, 'simpanJurnal'])->name('jurnal.simpan');
+        Route::patch('/jurnal/{jurnal}', [SiswaPortalController::class, 'updateJurnal'])->name('jurnal.update');
         Route::get('/profil', [SiswaPortalController::class, 'profil'])->name('profil');
         Route::patch('/profil', [SiswaPortalController::class, 'updateProfil'])->name('profil.update');
         Route::post('/profil/foto', [SiswaPortalController::class, 'updateFoto'])->name('profil.foto');
