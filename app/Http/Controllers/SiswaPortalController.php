@@ -305,14 +305,15 @@ class SiswaPortalController extends Controller
         }
 
         $data = $request->validate([
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal' => ['required', 'date', 'after_or_equal:2026-01-01', 'before_or_equal:2030-12-31'],
             'alasan' => ['required', Rule::in(['I', 'S'])],
             'keterangan' => ['required', 'string', 'max:500'],
             'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
         ], [
             'tanggal.required' => 'Tanggal wajib diisi.',
             'tanggal.date' => 'Format tanggal tidak valid.',
-            'tanggal.before_or_equal' => 'Pengajuan tidak boleh untuk tanggal di masa depan.',
+            'tanggal.after_or_equal' => 'Tanggal harus mulai dari tahun 2026.',
+            'tanggal.before_or_equal' => 'Tanggal maksimal sampai tahun 2030.',
             'alasan.required' => 'Pilih alasan izin atau sakit.',
             'alasan.in' => 'Alasan tidak valid.',
             'keterangan.required' => 'Keterangan wajib diisi.',
@@ -482,12 +483,13 @@ class SiswaPortalController extends Controller
         }
 
         $data = $request->validate([
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal' => ['required', 'date', 'after_or_equal:2026-01-01', 'before_or_equal:2030-12-31'],
             'kegiatan' => ['required', 'string', 'min:5', 'max:5000'],
         ], [
             'tanggal.required' => 'Tanggal wajib diisi.',
             'tanggal.date' => 'Format tanggal tidak valid.',
-            'tanggal.before_or_equal' => 'Jurnal tidak bisa diisi untuk tanggal di masa depan.',
+            'tanggal.after_or_equal' => 'Tanggal harus mulai dari tahun 2026.',
+            'tanggal.before_or_equal' => 'Tanggal maksimal sampai tahun 2030.',
             'kegiatan.required' => 'Kegiatan wajib diisi.',
             'kegiatan.min' => 'Kegiatan minimal 5 karakter.',
             'kegiatan.max' => 'Kegiatan maksimal 5000 karakter.',

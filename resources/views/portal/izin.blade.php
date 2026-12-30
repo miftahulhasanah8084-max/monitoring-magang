@@ -52,7 +52,7 @@
                 <div class="form-grid" style="grid-template-columns:1fr;">
                     <div class="field-group">
                         <label for="f_tanggal">Tanggal <span class="req">*</span></label>
-                        <input type="date" id="f_tanggal" name="tanggal" value="{{ \Carbon\Carbon::now()->toDateString() }}" max="{{ \Carbon\Carbon::now()->toDateString() }}" required>
+                        <input type="date" id="f_tanggal" name="tanggal" value="{{ \Carbon\Carbon::now()->toDateString() }}" min="2026-01-01" max="2030-12-31" required>
                     </div>
                     <div class="field-group">
                         <label>Alasan <span class="req">*</span></label>
