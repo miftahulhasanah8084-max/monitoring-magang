@@ -6,7 +6,7 @@
 
 @section('isi')
     <style>
-        .kartu-jurnal { max-width: 820px; }
+        .kartu-jurnal { max-width: 720px; margin: 18px auto 0; }
         .kartu-jurnal h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: #0b2a6b; }
         .kartu-jurnal .sub { margin: 0 0 18px; font-size: 13px; color: #64748b; }
         .jurnal-list { display: flex; flex-direction: column; }
