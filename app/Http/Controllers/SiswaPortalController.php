@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Jurnal;
 use App\Models\User;
 use App\Support\JadwalHariIni;
 use Carbon\Carbon;
@@ -272,6 +273,272 @@ class SiswaPortalController extends Controller
         }
 
         return $rekap;
+    }
+
+    public function izin()
+    {
+        Carbon::setLocale('id');
+        $user = auth()->user();
+        $siswa = $user->siswa;
+
+        $pengajuan = $siswa
+            ? DB::table('presensi')
+                ->where('id_siswa', $siswa->id_siswa)
+                ->whereIn('alasan', ['I', 'S'])
+                ->orderByDesc('tanggal')
+                ->orderByDesc('id_presensi')
+                ->get()
+                ->map(fn ($r) => $this->formatPengajuan($r))
+                ->all()
+            : [];
+
+        return view('portal.izin', compact('user', 'siswa', 'pengajuan'));
+    }
+
+    public function simpanIzin(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = auth()->user();
+        $siswa = $user->siswa;
+        if (! $siswa) {
+            return response()->json(['success' => false, 'message' => 'Akun kamu belum terhubung dengan data siswa.'], 422);
+        }
+
+        $data = $request->validate([
+            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'alasan' => ['required', Rule::in(['I', 'S'])],
+            'keterangan' => ['required', 'string', 'max:500'],
+            'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
+        ], [
+            'tanggal.required' => 'Tanggal wajib diisi.',
+            'tanggal.date' => 'Format tanggal tidak valid.',
+            'tanggal.before_or_equal' => 'Pengajuan tidak boleh untuk tanggal di masa depan.',
+            'alasan.required' => 'Pilih alasan izin atau sakit.',
+            'alasan.in' => 'Alasan tidak valid.',
+            'keterangan.required' => 'Keterangan wajib diisi.',
+            'keterangan.max' => 'Keterangan maksimal 500 karakter.',
+            'bukti.mimes' => 'File bukti harus berformat JPG, PNG, atau PDF.',
+            'bukti.max' => 'Ukuran file bukti maksimal 2 MB.',
+        ]);
+
+        $tanggal = Carbon::parse($data['tanggal'])->toDateString();
+        $ada = DB::table('presensi')
+            ->where('id_siswa', $siswa->id_siswa)
+            ->where('tanggal', $tanggal)
+            ->first();
+
+        if ($ada && (
+            $ada->jam_masuk || $ada->jam_pulang ||
+            ! in_array($ada->alasan, ['I', 'S'], true) ||
+            (int) $ada->status !== 0
+        )) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Sudah ada catatan presensi atau pengajuan yang diproses untuk tanggal ini.',
+            ], 422);
+        }
+
+        $info = JadwalHariIni::untuk(Carbon::parse($tanggal));
+        $idJadwal = $info['jadwal']?->id_jadwal
+            ?? DB::table('jadwal')->orderBy('id_jadwal')->value('id_jadwal');
+
+        if (! $idJadwal) {
+            return response()->json(['success' => false, 'message' => 'Jadwal magang belum tersedia.'], 422);
+        }
+
+        $namaBukti = $ada?->bukti_surat;
+        if ($request->hasFile('bukti')) {
+            $folder = public_path('bukti-izin');
+            if (! is_dir($folder)) {
+                mkdir($folder, 0755, true);
+            }
+            $ekstensi = strtolower($request->file('bukti')->getClientOriginalExtension());
+            $namaBukti = 'izin-' . $siswa->id_siswa . '-' . $tanggal . '-' . Str::random(6) . '.' . $ekstensi;
+            $request->file('bukti')->move($folder, $namaBukti);
+
+            if ($ada?->bukti_surat && is_file($folder . DIRECTORY_SEPARATOR . $ada->bukti_surat)) {
+                @unlink($folder . DIRECTORY_SEPARATOR . $ada->bukti_surat);
+            }
+        }
+
+        $payload = [
+            'id_jadwal' => $idJadwal,
+            'alasan' => $data['alasan'],
+            'keterangan' => trim($data['keterangan']),
+            'bukti_surat' => $namaBukti,
+            'status' => 0,
+            'id_penyetuju' => null,
+            'updated_by' => $user->id_users,
+            'updated_at' => Carbon::now(),
+        ];
+
+        if ($ada) {
+            $idPresensi = $ada->id_presensi;
+            DB::table('presensi')->where('id_presensi', $idPresensi)->update($payload);
+        } else {
+            $idPresensi = DB::table('presensi')->insertGetId($payload + [
+                'id_siswa' => $siswa->id_siswa,
+                'tanggal' => $tanggal,
+                'created_by' => $user->id_users,
+                'created_at' => Carbon::now(),
+            ]);
+        }
+
+        $tersimpan = DB::table('presensi')->where('id_presensi', $idPresensi)->first();
+
+        return response()->json([
+            'success' => true,
+            'message' => $ada ? 'Pengajuan berhasil diperbarui.' : 'Pengajuan izin/sakit berhasil dikirim.',
+            'baris' => $this->formatPengajuan($tersimpan),
+        ]);
+    }
+
+    public function batalkanIzin(int $presensi): JsonResponse
+    {
+        $user = auth()->user();
+        $siswa = $user->siswa;
+        $baris = $siswa
+            ? DB::table('presensi')->where('id_presensi', $presensi)->where('id_siswa', $siswa->id_siswa)->first()
+            : null;
+
+        if (! $baris || ! in_array($baris->alasan, ['I', 'S'], true)) {
+            return response()->json(['success' => false, 'message' => 'Pengajuan tidak ditemukan.'], 404);
+        }
+        if ((int) $baris->status !== 0) {
+            return response()->json(['success' => false, 'message' => 'Pengajuan yang sudah diproses tidak bisa dibatalkan.'], 422);
+        }
+
+        if ($baris->bukti_surat) {
+            $file = public_path('bukti-izin' . DIRECTORY_SEPARATOR . $baris->bukti_surat);
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+
+        DB::table('presensi')->where('id_presensi', $presensi)->delete();
+
+        return response()->json(['success' => true, 'message' => 'Pengajuan berhasil dibatalkan.']);
+    }
+
+    private function formatPengajuan(object $r): array
+    {
+        Carbon::setLocale('id');
+        $tanggal = Carbon::parse($r->tanggal);
+        $status = (int) $r->status;
+
+        return [
+            'id_presensi' => (int) $r->id_presensi,
+            'tanggal' => $tanggal->translatedFormat('d M'),
+            'tanggal_iso' => $tanggal->toDateString(),
+            'tanggal_lengkap' => $tanggal->translatedFormat('l, d F Y'),
+            'alasan' => $r->alasan,
+            'alasan_label' => $r->alasan === 'S' ? 'Sakit' : 'Izin',
+            'keterangan' => $r->keterangan,
+            'bukti' => $r->bukti_surat ? asset('bukti-izin/' . $r->bukti_surat) : null,
+            'status' => $status,
+            'status_label' => $status === 1 ? 'Disetujui' : ($status === 2 ? 'Ditolak' : 'Menunggu'),
+            'status_kelas' => $status === 1 ? 'setuju' : ($status === 2 ? 'tolak' : 'menunggu'),
+        ];
+    }
+
+    public function jurnal()
+    {
+        Carbon::setLocale('id');
+        $user = auth()->user();
+        $siswa = $user->siswa;
+
+        $semua = $siswa
+            ? Jurnal::where('id_siswa', $siswa->id_siswa)->orderByDesc('tanggal')->get()->keyBy(
+                fn (Jurnal $j) => $j->tanggal->toDateString()
+            )
+            : collect();
+
+        $hariIni = Carbon::now()->toDateString();
+        $jurnalHariIni = $semua->get($hariIni);
+
+        $tanggalDaftar = [];
+        for ($i = 1; $i <= 8; $i++) {
+            $tanggalDaftar[Carbon::now()->subDays($i)->toDateString()] = true;
+        }
+        foreach ($semua->keys() as $tgl) {
+            if ($tgl < $hariIni) {
+                $tanggalDaftar[$tgl] = true;
+            }
+        }
+        krsort($tanggalDaftar);
+
+        $daftarSebelumnya = [];
+        foreach (array_slice(array_keys($tanggalDaftar), 0, 10) as $tglIso) {
+            $t = Carbon::parse($tglIso);
+            $j = $semua->get($tglIso);
+            $daftarSebelumnya[] = [
+                'tanggal_iso' => $tglIso,
+                'tanggal_pendek' => $t->translatedFormat('d M'),
+                'tanggal_lengkap' => $t->translatedFormat('l, d F Y'),
+                'kegiatan' => $j?->kegiatan,
+                'catatan_pembimbing' => $j?->catatan_pembimbing,
+                'ada_catatan' => (bool) $j?->catatan_pembimbing,
+                'id_jurnal' => $j?->id_jurnal,
+            ];
+        }
+
+        return view('portal.jurnal', compact('user', 'siswa', 'jurnalHariIni', 'daftarSebelumnya'));
+    }
+
+    public function simpanJurnal(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = auth()->user();
+        $siswa = $user->siswa;
+        if (! $siswa) {
+            return response()->json(['success' => false, 'message' => 'Akun kamu belum terhubung dengan data siswa.'], 422);
+        }
+
+        $data = $request->validate([
+            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'kegiatan' => ['required', 'string', 'min:5', 'max:5000'],
+        ], [
+            'tanggal.required' => 'Tanggal wajib diisi.',
+            'tanggal.date' => 'Format tanggal tidak valid.',
+            'tanggal.before_or_equal' => 'Jurnal tidak bisa diisi untuk tanggal di masa depan.',
+            'kegiatan.required' => 'Kegiatan hari ini wajib diisi.',
+            'kegiatan.min' => 'Kegiatan minimal 5 karakter.',
+            'kegiatan.max' => 'Kegiatan maksimal 5000 karakter.',
+        ]);
+
+        $tanggal = Carbon::parse($data['tanggal'])->toDateString();
+        $jurnal = Jurnal::where('id_siswa', $siswa->id_siswa)->where('tanggal', $tanggal)->first();
+        $baru = ! $jurnal;
+
+        if ($baru) {
+            $jurnal = Jurnal::create([
+                'id_siswa' => $siswa->id_siswa,
+                'tanggal' => $tanggal,
+                'kegiatan' => trim($data['kegiatan']),
+                'created_by' => $user->id_users,
+                'updated_by' => $user->id_users,
+            ]);
+        } else {
+            $jurnal->update([
+                'kegiatan' => trim($data['kegiatan']),
+                'updated_by' => $user->id_users,
+            ]);
+        }
+
+        Carbon::setLocale('id');
+        return response()->json([
+            'success' => true,
+            'message' => $baru ? 'Jurnal berhasil disimpan.' : 'Jurnal berhasil diperbarui.',
+            'baris' => [
+                'id_jurnal' => (int) $jurnal->id_jurnal,
+                'tanggal_iso' => $tanggal,
+                'tanggal_pendek' => Carbon::parse($tanggal)->translatedFormat('d M'),
+                'tanggal_lengkap' => Carbon::parse($tanggal)->translatedFormat('l, d F Y'),
+                'kegiatan' => $jurnal->kegiatan,
+                'catatan_pembimbing' => $jurnal->catatan_pembimbing,
+                'ada_catatan' => (bool) $jurnal->catatan_pembimbing,
+            ],
+        ]);
     }
 
     public function profil()
