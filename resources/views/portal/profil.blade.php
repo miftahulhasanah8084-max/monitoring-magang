@@ -19,11 +19,21 @@
         .profil-identitas .email { margin: 5px 0 0; font-size: 13.5px; color: #64748b; }
         .profil-foto-aksi { display: flex; flex-direction: column; gap: 5px; }
         .profil-foto-aksi small { font-size: 11.5px; color: #64748b; text-align: right; }
-        .profil-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; align-items: start; }
+        .profil-grid { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; max-width: 980px; }
         .profil-grid .card h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: #0b2a6b; }
         .profil-grid .card .sub { margin: 0 0 20px; font-size: 13px; color: #64748b; }
-        .profil-grid .form-actions { margin-top: 22px; }
-        @media (max-width: 900px) { .profil-grid { grid-template-columns: 1fr; } .profil-foto-aksi small { text-align: left; } }
+        .profil-grid .form-actions { margin-top: 22px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .modal { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 200; }
+        .modal.show { display: flex; }
+        .modal-card { background: #fff; border-radius: 20px; width: min(100%, 520px); padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,.2); }
+        .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+        .modal-head h3 { margin: 0; font-size: 20px; font-weight: 800; color: #0b2a6b; }
+        .modal-head p { margin: 4px 0 0; font-size: 13px; color: #64748b; }
+        .modal-close { width: 36px; height: 36px; border: none; border-radius: 10px; background: #f1f5f9; color: #334155; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; flex: 0 0 36px; }
+        .modal-close:hover { background: #e2e8f0; }
+        .btn-secondary { background: #eef2ff; color: #1d438f; }
+        .btn-secondary:hover { background: #dbeafe; }
+        @media (max-width: 900px) { .profil-foto-aksi small { text-align: left; } }
     </style>
 
     <div class="page-head">
@@ -92,14 +102,22 @@
                     @endif
                 </div>
                 <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" id="btnBukaPassword"><i class="ti ti-key"></i> Ubah password</button>
                     <button type="submit" class="btn btn-primary" id="btnSimpanProfil"><i class="ti ti-device-floppy"></i> Simpan perubahan</button>
                 </div>
             </form>
         </div>
+    </div>
 
-        <div class="card">
-            <h3>Ganti password</h3>
-            <p class="sub">Pastikan password baru minimal 6 karakter</p>
+    <div class="modal" id="modalPassword" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalPassword">
+            <div class="modal-head">
+                <div>
+                    <h3 id="judulModalPassword">Ganti password</h3>
+                    <p>Pastikan password baru minimal 6 karakter</p>
+                </div>
+                <button type="button" class="modal-close" id="btnTutupPassword" aria-label="Tutup"><i class="ti ti-x"></i></button>
+            </div>
             <div class="alert alert-error form-error" id="errPassword"><span class="alert-icon"><i class="ti ti-alert-circle"></i></span><span id="errPasswordPesan"></span></div>
             <form id="formPassword" method="POST" action="{{ route('portal.profil.password') }}">
                 @csrf
@@ -119,7 +137,8 @@
                     </div>
                 </div>
                 <div class="form-actions">
-                    <button type="submit" class="btn btn-primary" id="btnUbahPassword"><i class="ti ti-key"></i> Ubah password</button>
+                    <button type="button" class="btn btn-secondary" id="btnBatalPassword">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="btnUbahPassword"><i class="ti ti-key"></i> Simpan password</button>
                 </div>
             </form>
         </div>
@@ -192,6 +211,28 @@
                 }
             });
 
+            const modalPassword = document.getElementById('modalPassword');
+            function bukaPassword() {
+                sembunyikanError('errPassword');
+                modalPassword.classList.add('show');
+                modalPassword.setAttribute('aria-hidden', 'false');
+            }
+            function tutupPassword() {
+                modalPassword.classList.remove('show');
+                modalPassword.setAttribute('aria-hidden', 'true');
+                document.getElementById('formPassword').reset();
+                sembunyikanError('errPassword');
+            }
+            document.getElementById('btnBukaPassword').addEventListener('click', bukaPassword);
+            document.getElementById('btnTutupPassword').addEventListener('click', tutupPassword);
+            document.getElementById('btnBatalPassword').addEventListener('click', tutupPassword);
+            modalPassword.addEventListener('click', function (e) {
+                if (e.target === modalPassword) tutupPassword();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && modalPassword.classList.contains('show')) tutupPassword();
+            });
+
             document.getElementById('formPassword').addEventListener('submit', async function (e) {
                 e.preventDefault();
                 sembunyikanError('errPassword');
@@ -209,7 +250,7 @@
                         tampilError('errPassword', 'errPasswordPesan', data);
                         return;
                     }
-                    form.reset();
+                    tutupPassword();
                     window.notifikasi(data.message);
                 } catch (err) {
                     tampilError('errPassword', 'errPasswordPesan', null);

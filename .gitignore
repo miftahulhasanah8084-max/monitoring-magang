@@ -28,3 +28,5 @@ Thumbs.db
 
 /public/foto-absen/*
 !/public/foto-absen/.gitkeep
+/public/foto-profil/*
+!/public/foto-profil/.gitkeep
