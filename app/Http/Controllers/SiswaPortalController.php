@@ -549,6 +549,26 @@ class SiswaPortalController extends Controller
         ]);
     }
 
+    public function hapusJurnal(Jurnal $jurnal): JsonResponse
+    {
+        /** @var User $user */
+        $user = auth()->user();
+        $siswa = $user->siswa;
+        if (! $siswa || (int) $jurnal->id_siswa !== (int) $siswa->id_siswa) {
+            return response()->json(['success' => false, 'message' => 'Jurnal tidak ditemukan.'], 404);
+        }
+
+        Carbon::setLocale('id');
+        $tanggal = Carbon::parse($jurnal->tanggal);
+        $jurnal->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Jurnal berhasil dihapus.',
+            'baris' => $this->formatJurnalSiswa($tanggal, null),
+        ]);
+    }
+
     private function formatJurnalSiswa(Carbon $tanggal, ?Jurnal $jurnal): array
     {
         Carbon::setLocale('id');

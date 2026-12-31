@@ -20,6 +20,8 @@
         .catatan-badge:hover { background: #d2e1ff; }
         .isi-sekarang { border: 0; background: none; color: #1d438f; font: 700 12.5px 'Plus Jakarta Sans', Arial, sans-serif; cursor: pointer; padding: 4px 0; }
         .isi-sekarang:hover { text-decoration: underline; }
+        .btn-hapus-jurnal { border: 0; background: none; color: #dc2626; font: 700 12.5px 'Plus Jakarta Sans', Arial, sans-serif; cursor: pointer; padding: 4px 0; }
+        .btn-hapus-jurnal:hover { text-decoration: underline; }
         .jurnal-modal { position: fixed; inset: 0; z-index: 1100; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(11,42,107,.45); backdrop-filter: blur(3px); }
         .jurnal-modal.show { display: flex; }
         .jurnal-modal .modal-card { max-width: 680px; width: 100%; }
@@ -139,14 +141,17 @@
                 } else {
                     cat = '<button type="button" class="isi-sekarang" data-aksi="isi" data-tanggal="' + aman(b.tanggal_iso) + '">Isi sekarang</button>';
                 }
-                const ubah = b.id_jurnal
-                    ? '<div style="margin-top:6px;"><button type="button" class="isi-sekarang" data-aksi="ubah" data-tanggal="' + aman(b.tanggal_iso) + '"><i class="ti ti-pencil"></i> Ubah</button></div>'
+                const aksiBaris = b.id_jurnal
+                    ? '<div style="margin-top:6px;display:flex;gap:10px;justify-content:flex-end;align-items:center;">' +
+                        '<button type="button" class="isi-sekarang" data-aksi="ubah" data-tanggal="' + aman(b.tanggal_iso) + '"><i class="ti ti-pencil"></i> Ubah</button>' +
+                        '<button type="button" class="btn-hapus-jurnal" data-aksi="hapus" data-tanggal="' + aman(b.tanggal_iso) + '" data-id="' + b.id_jurnal + '"><i class="ti ti-trash"></i> Hapus</button>' +
+                      '</div>'
                     : '';
 
                 return '<div class="jurnal-item">' +
                     '<div class="j-tgl" title="' + aman(b.tanggal_lengkap) + '">' + aman(b.tanggal_pendek) + '</div>' +
                     keg +
-                    '<div class="j-cat">' + cat + ubah + '</div>' +
+                    '<div class="j-cat">' + cat + aksiBaris + '</div>' +
                     '</div>';
             }
 
@@ -231,7 +236,7 @@
                 }
             });
 
-            daftar.addEventListener('click', function (e) {
+            daftar.addEventListener('click', async function (e) {
                 const btn = e.target.closest('[data-aksi]');
                 if (!btn) return;
                 const tgl = btn.getAttribute('data-tanggal');
@@ -251,6 +256,33 @@
                 if (aksi === 'ubah') {
                     tutupSemuaModal();
                     modeUbah(b);
+                    return;
+                }
+                if (aksi === 'hapus') {
+                    const yakin = await window.konfirmasi('Hapus jurnal tanggal ' + b.tanggal_pendek + '?', { ya: 'Ya, hapus' });
+                    if (!yakin) return;
+                    try {
+                        const res = await fetch(routeJurnal + '/' + b.id_jurnal, {
+                            method: 'DELETE',
+                            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+                        });
+                        const data = await res.json().catch(() => null);
+                        if (!res.ok || !data || !data.success) {
+                            window.notifikasi((data && data.message) || 'Gagal menghapus jurnal.', 'error');
+                            return;
+                        }
+                        const idx = dataSekarang.findIndex(function (x) { return x.tanggal_iso === data.baris.tanggal_iso; });
+                        if (idx >= 0) dataSekarang[idx] = data.baris;
+                        renderDaftar();
+                        // kalau yang dihapus sedang diedit di form, reset form
+                        if (String(inputId.value) === String(b.id_jurnal)) {
+                            inputTanggal.readOnly = false;
+                            modeTambah();
+                        }
+                        window.notifikasi(data.message);
+                    } catch (err) {
+                        window.notifikasi('Koneksi bermasalah.', 'error');
+                    }
                     return;
                 }
                 document.getElementById('judulCatatan').textContent = 'Catatan pembimbing';
