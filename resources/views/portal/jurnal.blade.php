@@ -23,6 +23,7 @@
         .kal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; min-width: 700px; }
         .kal-hari { text-align: center; font-size: 12px; font-weight: 800; color: #3b5bb0; text-transform: uppercase; letter-spacing: .04em; padding: 6px 0 8px; }
         .kal-sel { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-height: 118px; padding: 8px; border: 1.5px solid #e3ecff; border-radius: 11px; background: #fff; text-align: left; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; font-family: 'Plus Jakarta Sans', Arial, sans-serif; }
+        .kal-sel:focus-visible { outline: 2px solid #1d438f; outline-offset: 2px; }
         .kal-sel:hover { border-color: #1d438f; box-shadow: 0 6px 16px rgba(11,42,107,.1); transform: translateY(-1px); }
         .kal-sel.kosong-blok { border-color: transparent; background: #f8faff; cursor: default; box-shadow: none; transform: none; }
         .kal-no { font-size: 13px; font-weight: 800; color: #0b2a6b; line-height: 1; }
@@ -346,7 +347,7 @@
                     } else {
                         isi += '<span class="kal-plus"><i class="ti ti-plus"></i></span>';
                     }
-                    html += '<button type="button" class="' + kelas.join(' ') + '" data-tanggal="' + tgl + '" title="' + aman(judul) + '">' + isi + '</button>';
+                    html += '<div class="' + kelas.join(' ') + '" role="button" tabindex="' + (kelas.includes('kosong-blok') ? '-1' : '0') + '" data-tanggal="' + tgl + '" title="' + aman(judul) + '">' + isi + '</div>';
                 }
                 kalSel.innerHTML = html;
                 document.getElementById('btnBulanSebelumnya').disabled = (tampil.tahun === 2026 && tampil.bulan === 0);
@@ -454,6 +455,13 @@
                 }
                 const btn = e.target.closest('[data-tanggal]');
                 if (btn) bukaPopup(btn.getAttribute('data-tanggal'));
+            });
+            kalSel.addEventListener('keydown', function (e) {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                const sel = e.target.closest('.kal-sel[data-tanggal]');
+                if (!sel || e.target !== sel) return;
+                e.preventDefault();
+                bukaPopup(sel.getAttribute('data-tanggal'));
             });
 
             fotoPreview.addEventListener('click', function () {
