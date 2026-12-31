@@ -18,7 +18,10 @@ class JurnalFotoSmokeTest extends TestCase
         $this->actingAs($siswa)->get('/portal/jurnal')
             ->assertOk()
             ->assertSee('kalSel')
-            ->assertSee('f_foto');
+            ->assertSee('f_foto')
+            ->assertSee('modalFoto')
+            ->assertSee('data-lihat-foto', false)
+            ->assertSee('gambarFotoLengkap');
 
         $tanggal = '2026-11-17';
         \DB::table('jurnal')->where('id_siswa', $siswa->id_siswa)->where('tanggal', $tanggal)->delete();

@@ -30,7 +30,10 @@
         .kal-sel.hari-ini { border-color: #1d438f; background: #f2f6ff; }
         .kal-sel.hari-ini .kal-no { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -4px 0 -2px -3px; border-radius: 50%; background: #0b2a6b; color: #fff; }
         .kal-sel.ada-foto { border-color: #a7f3d0; background: #f6fefb; }
-        .kal-thumb { width: 100%; height: 64px; object-fit: cover; border-radius: 7px; display: block; border: 1px solid #d1fae5; background: #e5e7eb; }
+        .kal-thumb-btn { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; position: relative; }
+        .kal-thumb { width: 100%; height: 64px; object-fit: cover; border-radius: 7px; display: block; border: 1px solid #d1fae5; background: #e5e7eb; transition: border-color .15s ease, filter .15s ease; }
+        .kal-thumb-btn:hover .kal-thumb { border-color: #1d438f; filter: brightness(.94); }
+        .kal-zoom { position: absolute; right: 5px; bottom: 5px; width: 22px; height: 22px; border-radius: 50%; background: rgba(11,42,107,.78); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; }
         .kal-chip { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 3px 7px; border-radius: 20px; background: #e3ecff; color: #1d438f; font-size: 10.5px; font-weight: 700; }
         .kal-chip i { font-size: 12px; }
         .kal-plus { position: absolute; right: 8px; bottom: 7px; font-size: 15px; color: #94a3b8; opacity: 0; transition: opacity .15s ease; }
@@ -53,6 +56,7 @@
         .jurnal-modal { position: fixed; inset: 0; z-index: 1100; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(11,42,107,.45); backdrop-filter: blur(3px); }
         .jurnal-modal.show { display: flex; }
         .jurnal-modal .modal-card { max-width: 620px; width: 100%; }
+        .jurnal-modal#modalFoto { z-index: 1150; }
         .jurnal-modal#modalCatatan { z-index: 1200; }
         .jurnal-modal#modalCatatan .modal-card { max-width: 500px; }
         .daftar-scroll { max-height: 55vh; overflow: auto; padding-right: 4px; }
@@ -62,6 +66,11 @@
         .foto-upload { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
         .foto-preview { width: 150px; height: 108px; border: 1.5px dashed #c7d2fe; border-radius: 11px; background: #f8faff; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; color: #94a3b8; font-size: 12px; overflow: hidden; flex: 0 0 150px; }
         .foto-preview img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+        .foto-preview.ada-gambar { cursor: zoom-in; border-style: solid; }
+        .foto-preview.ada-gambar:hover { border-color: #1d438f; }
+        .foto-lengkap { display: block; width: 100%; max-height: 66vh; object-fit: contain; border-radius: 12px; background: #f1f5ff; border: 1px solid #e3ecff; }
+        .foto-keterangan { margin-top: 12px; background: #f4f8ff; border: 1px solid #e3ecff; border-radius: 10px; padding: 12px 14px; font-size: 13.5px; line-height: 1.55; color: #1e293b; white-space: pre-line; }
+        .foto-keterangan strong { color: #0b2a6b; }
         .foto-kontrol { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #64748b; }
         .foto-kontrol small { max-width: 320px; word-break: break-all; }
         .form-actions { flex-wrap: wrap; }
@@ -150,6 +159,25 @@
         </div>
     </div>
 
+    <div class="jurnal-modal" id="modalFoto" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="judulFoto">
+            <div class="modal-head">
+                <div>
+                    <h3 id="judulFoto">Foto kegiatan</h3>
+                    <p id="subFoto" style="margin:4px 0 0;font-size:13px;color:#64748b;"></p>
+                </div>
+                <button type="button" class="modal-close" id="btnTutupFoto" aria-label="Tutup"><i class="ti ti-x"></i></button>
+            </div>
+            <a id="linkFotoPenuh" href="#" target="_blank" rel="noopener"><img id="gambarFotoLengkap" class="foto-lengkap" src="" alt="Foto kegiatan"></a>
+            <div class="foto-keterangan" id="keteranganFoto"></div>
+            <div class="form-actions">
+                <a id="btnBukaFotoBaru" class="btn btn-secondary" href="#" target="_blank" rel="noopener"><i class="ti ti-external-link"></i> Buka ukuran penuh</a>
+                <button type="button" class="btn btn-secondary" id="btnFotoUbah"><i class="ti ti-pencil"></i> Ubah jurnal</button>
+                <button type="button" class="btn btn-primary" id="btnTutupFoto2">Tutup</button>
+            </div>
+        </div>
+    </div>
+
     <div class="jurnal-modal" id="modalSebelumnya" aria-hidden="true">
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="judulSebelumnya">
             <div class="modal-head">
@@ -204,6 +232,7 @@
             const daftar = document.getElementById('daftarJurnal');
             const kalSel = document.getElementById('kalSel');
             const modalIsi = document.getElementById('modalIsi');
+            const modalFoto = document.getElementById('modalFoto');
             const modalSebelumnya = document.getElementById('modalSebelumnya');
             const modalCatatan = document.getElementById('modalCatatan');
             const hariIni = '{{ \Carbon\Carbon::now()->toDateString() }}';
@@ -241,7 +270,7 @@
             function sembunyikanError() { document.getElementById('errJurnal').classList.remove('show'); }
             function bukaModal(el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
             function tutupModal(el) { el.classList.remove('show'); el.setAttribute('aria-hidden', 'true'); }
-            function tutupSemuaModal() { tutupModal(modalIsi); tutupModal(modalSebelumnya); tutupModal(modalCatatan); }
+            function tutupSemuaModal() { tutupModal(modalIsi); tutupModal(modalFoto); tutupModal(modalSebelumnya); tutupModal(modalCatatan); }
 
             function bersihkanPreview() {
                 if (urlPreviewSementara) {
@@ -253,10 +282,38 @@
                 bersihkanPreview();
                 fotoSaatIni = url || null;
                 if (url) {
+                    fotoPreview.classList.add('ada-gambar');
+                    fotoPreview.title = 'Klik untuk melihat foto ukuran penuh';
                     fotoPreview.innerHTML = '<img src="' + aman(url) + '" alt="Foto kegiatan">';
                 } else {
+                    fotoPreview.classList.remove('ada-gambar');
+                    fotoPreview.removeAttribute('title');
                     fotoPreview.textContent = pesan || 'Belum ada foto';
                 }
+            }
+
+            function tampilFotoLengkap(url, tanggal, sub, kegiatan, catatan) {
+                if (!url) return;
+                document.getElementById('judulFoto').textContent = 'Foto kegiatan';
+                document.getElementById('subFoto').textContent = sub || tanggalLengkap(tanggal);
+                const gambar = document.getElementById('gambarFotoLengkap');
+                gambar.src = url;
+                gambar.alt = 'Foto kegiatan ' + (sub || tanggalLengkap(tanggal));
+                document.getElementById('linkFotoPenuh').href = url;
+                document.getElementById('btnBukaFotoBaru').href = url;
+                document.getElementById('btnFotoUbah').hidden = !tanggal;
+                document.getElementById('btnFotoUbah').dataset.tanggal = tanggal || '';
+                let teks = '';
+                if (kegiatan) teks += '<strong>Kegiatan:</strong><br>' + aman(kegiatan);
+                if (catatan) teks += (teks ? '<br><br>' : '') + '<strong>Catatan pembimbing:</strong><br>' + aman(catatan);
+                document.getElementById('keteranganFoto').innerHTML = teks || 'Foto kegiatan yang diposting pada tanggal ini.';
+                bukaModal(modalFoto);
+            }
+
+            function bukaFoto(tglIso) {
+                const b = petaJurnal.get(tglIso);
+                if (!b || !b.ada_foto || !b.foto) return;
+                tampilFotoLengkap(b.foto, tglIso, b.tanggal_lengkap, b.kegiatan, b.catatan_pembimbing);
             }
 
             function renderKalender() {
@@ -280,7 +337,10 @@
                         (b && b.id_jurnal ? (b.ada_foto ? ' · Ada foto kegiatan' : ' · Sudah ada jurnal') : ' · Belum diisi');
                     let isi = '<span class="kal-no">' + tanggal + '</span>';
                     if (b && b.ada_foto) {
-                        isi += '<img class="kal-thumb" src="' + aman(b.foto) + '" alt="Foto kegiatan ' + tanggalPendek(tgl) + '" loading="lazy">';
+                        isi += '<button type="button" class="kal-thumb-btn" data-lihat-foto="' + tgl + '" title="Klik untuk melihat foto kegiatan ukuran penuh">' +
+                            '<img class="kal-thumb" src="' + aman(b.foto) + '" alt="Foto kegiatan ' + tanggalPendek(tgl) + '" loading="lazy">' +
+                            '<span class="kal-zoom"><i class="ti ti-zoom-in"></i></span>' +
+                            '</button>';
                     } else if (b && b.id_jurnal) {
                         isi += '<span class="kal-chip"><i class="ti ti-notebook"></i> Jurnal</span>';
                     } else {
@@ -298,7 +358,7 @@
                     ? '<div class="j-keg">' + aman(b.kegiatan) + '</div>'
                     : '<div class="j-keg kosong">Belum diisi</div>';
                 const photo = b.ada_foto
-                    ? '<div style="margin-top:6px;"><img src="' + aman(b.foto) + '" alt="Foto kegiatan" style="width:110px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #d1fae5;cursor:pointer;" data-aksi="lihat-foto" data-tanggal="' + aman(b.tanggal_iso) + '"></div>'
+                    ? '<div style="margin-top:6px;"><img src="' + aman(b.foto) + '" alt="Foto kegiatan" title="Klik untuk melihat foto ukuran penuh" style="width:110px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #d1fae5;cursor:zoom-in;" data-aksi="lihat-foto" data-tanggal="' + aman(b.tanggal_iso) + '"></div>'
                     : '';
                 let cat = '';
                 if (b.ada_catatan) {
@@ -387,8 +447,25 @@
             }
 
             kalSel.addEventListener('click', function (e) {
+                const foto = e.target.closest('[data-lihat-foto]');
+                if (foto) {
+                    bukaFoto(foto.getAttribute('data-lihat-foto'));
+                    return;
+                }
                 const btn = e.target.closest('[data-tanggal]');
                 if (btn) bukaPopup(btn.getAttribute('data-tanggal'));
+            });
+
+            fotoPreview.addEventListener('click', function () {
+                if (!fotoSaatIni) return;
+                const b = petaJurnal.get(tanggalAktif);
+                tampilFotoLengkap(
+                    fotoSaatIni,
+                    tanggalAktif,
+                    tanggalLengkap(tanggalAktif),
+                    inputKegiatan.value || (b && b.kegiatan),
+                    b && b.catatan_pembimbing
+                );
             });
 
             document.getElementById('btnBulanSebelumnya').addEventListener('click', function () {
@@ -442,6 +519,14 @@
             document.getElementById('btnBatalIsi').addEventListener('click', function () { tutupModal(modalIsi); });
             document.getElementById('btnTutupIsi').addEventListener('click', function () { tutupModal(modalIsi); });
             modalIsi.addEventListener('click', function (e) { if (e.target === modalIsi) tutupModal(modalIsi); });
+            document.getElementById('btnTutupFoto').addEventListener('click', function () { tutupModal(modalFoto); });
+            document.getElementById('btnTutupFoto2').addEventListener('click', function () { tutupModal(modalFoto); });
+            modalFoto.addEventListener('click', function (e) { if (e.target === modalFoto) tutupModal(modalFoto); });
+            document.getElementById('btnFotoUbah').addEventListener('click', function () {
+                const tgl = this.dataset.tanggal;
+                tutupModal(modalFoto);
+                if (tgl) bukaPopup(tgl);
+            });
             document.getElementById('btnTutupSebelumnya').addEventListener('click', function () { tutupModal(modalSebelumnya); });
             document.getElementById('btnTutupSebelumnya2').addEventListener('click', function () { tutupModal(modalSebelumnya); });
             modalSebelumnya.addEventListener('click', function (e) { if (e.target === modalSebelumnya) tutupModal(modalSebelumnya); });
@@ -451,6 +536,7 @@
             document.addEventListener('keydown', function (e) {
                 if (e.key !== 'Escape') return;
                 if (modalCatatan.classList.contains('show')) tutupModal(modalCatatan);
+                else if (modalFoto.classList.contains('show')) tutupModal(modalFoto);
                 else if (modalIsi.classList.contains('show')) tutupModal(modalIsi);
                 else if (modalSebelumnya.classList.contains('show')) tutupModal(modalSebelumnya);
             });
@@ -506,10 +592,8 @@
                     return;
                 }
                 if (aksi === 'lihat-foto') {
-                    document.getElementById('judulCatatan').textContent = 'Foto kegiatan';
-                    document.getElementById('subCatatan').textContent = b.tanggal_lengkap;
-                    document.getElementById('isiCatatanModal').innerHTML = '<img src="' + aman(b.foto) + '" alt="Foto kegiatan" style="width:100%;border-radius:10px;">';
-                    bukaModal(modalCatatan);
+                    tutupModal(modalSebelumnya);
+                    bukaFoto(tgl);
                     return;
                 }
                 document.getElementById('judulCatatan').textContent = 'Catatan pembimbing';
