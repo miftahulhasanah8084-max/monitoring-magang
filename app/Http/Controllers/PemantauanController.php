@@ -18,7 +18,9 @@ class PemantauanController extends Controller
         $tab = in_array($request->query('tab'), self::TAB, true) ? $request->query('tab') : 'absen';
         $bulanInput = $request->query('bulan');
         try {
-            $bulan = $bulanInput ? Carbon::createFromFormat('Y-m', $bulanInput)->startOfMonth() : Carbon::now()->startOfMonth();
+            $bulan = ($bulanInput && preg_match('/^\d{4}-\d{2}$/', $bulanInput))
+                ? Carbon::createFromFormat('!Y-m', $bulanInput)->startOfMonth()
+                : Carbon::now()->startOfMonth();
         } catch (\Throwable) {
             $bulan = Carbon::now()->startOfMonth();
         }
@@ -74,7 +76,7 @@ class PemantauanController extends Controller
         $jurnal = DB::table('jurnal as j')
             ->join('siswa as s', 's.id_siswa', '=', 'j.id_siswa')
             ->leftJoin('instansi as i', 'i.id_instansi', '=', 's.id_instansi')
-            ->select('j.id_jurnal', 'j.id_siswa', 'j.tanggal', 'j.kegiatan', 'j.catatan_pembimbing',
+            ->select('j.id_jurnal', 'j.id_siswa', 'j.tanggal', 'j.kegiatan', 'j.foto', 'j.catatan_pembimbing',
                 's.nama_siswa', 's.nis', 'i.nama_instansi')
             ->whereBetween('j.tanggal', [$mulai, $selesai])
             ->when(true, function ($query) use ($q) {
@@ -99,6 +101,7 @@ class PemantauanController extends Controller
                     'nis' => $r->nis,
                     'nama_instansi' => $r->nama_instansi,
                     'kegiatan' => $r->kegiatan,
+                    'foto' => $r->foto ? asset('foto-jurnal/' . $r->foto) : null,
                     'catatan_pembimbing' => $r->catatan_pembimbing,
                 ];
             })

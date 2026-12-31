@@ -7,6 +7,7 @@ use App\Http\Controllers\HariLiburController;
 use App\Http\Controllers\InstansiController;
 use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\PemantauanController;
+use App\Http\Controllers\PembimbingController;
 use App\Http\Controllers\SiswaController;
 use App\Http\Controllers\SiswaPortalController;
 use Illuminate\Support\Facades\Auth;
@@ -64,5 +65,10 @@ Route::middleware('auth')->group(function () {
         Route::patch('pemantauan/izin/{presensi}', [PemantauanController::class, 'putuskanIzin'])->name('pemantauan.izin.putuskan');
         Route::patch('pemantauan/jurnal/{jurnal}', [PemantauanController::class, 'catatanJurnal'])->name('pemantauan.jurnal.catatan');
         Route::resource('hari-libur', HariLiburController::class)->except(['show', 'create', 'edit']);
+    });
+
+    Route::middleware('pembimbing')->prefix('pembimbing')->name('pembimbing.')->group(function () {
+        Route::get('/jurnal', [PembimbingController::class, 'jurnal'])->name('jurnal');
+        Route::patch('/jurnal/{jurnal}/catatan', [PembimbingController::class, 'catatanJurnal'])->name('jurnal.catatan');
     });
 });

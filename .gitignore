@@ -32,3 +32,5 @@ Thumbs.db
 !/public/foto-profil/.gitkeep
 /public/bukti-izin/*
 !/public/bukti-izin/.gitkeep
+/public/foto-jurnal/*
+!/public/foto-jurnal/.gitkeep

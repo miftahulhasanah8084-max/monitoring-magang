@@ -199,7 +199,7 @@
                 <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="ti ti-home"></i> <span class="label">Dashboard</span></a>
                 <div class="menu-title">Pembimbing</div>
                 <a href="#"><i class="ti ti-users"></i> <span class="label">Peserta Bimbingan</span></a>
-                <a href="#"><i class="ti ti-notebook"></i> <span class="label">Jurnal Peserta</span></a>
+                <a href="{{ route('pembimbing.jurnal') }}" class="{{ request()->routeIs('pembimbing.jurnal*') ? 'active' : '' }}"><i class="ti ti-notebook"></i> <span class="label">Jurnal Peserta</span></a>
                 <a href="#"><i class="ti ti-history"></i> <span class="label">Riwayat Absensi</span></a>
             @elseif ($user->id_role == 4)
                 <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="ti ti-home"></i> <span class="label">Dashboard</span></a>

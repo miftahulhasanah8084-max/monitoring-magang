@@ -10,7 +10,7 @@ class Jurnal extends Model
     protected $primaryKey = 'id_jurnal';
 
     protected $fillable = [
-        'id_siswa', 'tanggal', 'kegiatan', 'catatan_pembimbing',
+        'id_siswa', 'tanggal', 'kegiatan', 'foto', 'catatan_pembimbing',
         'created_by', 'updated_by',
     ];
 

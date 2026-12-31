@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Data\HariLiburNasional;
 use App\Models\Jurnal;
 use App\Models\User;
 use App\Support\JadwalHariIni;
@@ -155,7 +156,9 @@ class SiswaPortalController extends Controller
 
         $bulanInput = $request->query('bulan');
         try {
-            $bulan = $bulanInput ? Carbon::createFromFormat('Y-m', $bulanInput)->startOfMonth() : Carbon::now()->startOfMonth();
+            $bulan = ($bulanInput && preg_match('/^\d{4}-\d{2}$/', $bulanInput))
+                ? Carbon::createFromFormat('!Y-m', $bulanInput)->startOfMonth()
+                : Carbon::now()->startOfMonth();
         } catch (\Throwable) {
             $bulan = Carbon::now()->startOfMonth();
         }
@@ -449,28 +452,18 @@ class SiswaPortalController extends Controller
         $siswa = $user->siswa;
 
         $semua = $siswa
-            ? Jurnal::where('id_siswa', $siswa->id_siswa)->orderByDesc('tanggal')->get()->keyBy(
-                fn (Jurnal $j) => $j->tanggal->toDateString()
-            )
+            ? Jurnal::where('id_siswa', $siswa->id_siswa)->orderByDesc('tanggal')->get()
             : collect();
 
-        $tanggalDaftar = [];
-        for ($i = 0; $i < 10; $i++) {
-            $tanggalDaftar[Carbon::now()->subDays($i)->toDateString()] = true;
-        }
-        foreach ($semua->keys() as $tgl) {
-            $tanggalDaftar[$tgl] = true;
-        }
-        krsort($tanggalDaftar);
+        $daftarJurnal = $semua->map(
+            fn (Jurnal $j) => $this->formatJurnalSiswa(Carbon::parse($j->tanggal), $j)
+        )->values()->all();
 
-        $daftarJurnal = [];
-        foreach (array_slice(array_keys($tanggalDaftar), 0, 12) as $tglIso) {
-            $t = Carbon::parse($tglIso);
-            $j = $semua->get($tglIso);
-            $daftarJurnal[] = $this->formatJurnalSiswa($t, $j);
-        }
+        $libur = collect(HariLiburNasional::semua())->mapWithKeys(
+            fn (array $h) => [$h['tanggal'] => $h['keterangan']]
+        )->all();
 
-        return view('portal.jurnal', compact('user', 'siswa', 'daftarJurnal'));
+        return view('portal.jurnal', compact('user', 'siswa', 'daftarJurnal', 'libur'));
     }
 
     public function simpanJurnal(Request $request): JsonResponse
@@ -485,6 +478,7 @@ class SiswaPortalController extends Controller
         $data = $request->validate([
             'tanggal' => ['required', 'date', 'after_or_equal:2026-01-01', 'before_or_equal:2030-12-31'],
             'kegiatan' => ['required', 'string', 'min:5', 'max:5000'],
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ], [
             'tanggal.required' => 'Tanggal wajib diisi.',
             'tanggal.date' => 'Format tanggal tidak valid.',
@@ -493,6 +487,9 @@ class SiswaPortalController extends Controller
             'kegiatan.required' => 'Kegiatan wajib diisi.',
             'kegiatan.min' => 'Kegiatan minimal 5 karakter.',
             'kegiatan.max' => 'Kegiatan maksimal 5000 karakter.',
+            'foto.image' => 'File harus berupa gambar.',
+            'foto.mimes' => 'Foto harus berformat JPG, PNG, atau WebP.',
+            'foto.max' => 'Ukuran foto maksimal 3 MB.',
         ]);
 
         $tanggal = Carbon::parse($data['tanggal']);
@@ -500,7 +497,7 @@ class SiswaPortalController extends Controller
         if ($sudahAda) {
             return response()->json([
                 'success' => false,
-                'message' => 'Jurnal untuk tanggal ini sudah ada. Pilih tanggal lain atau gunakan tombol Ubah pada daftar.',
+                'message' => 'Jurnal untuk tanggal ini sudah ada. Pilih tanggal lain atau ubah jurnal yang sudah ada.',
             ], 422);
         }
 
@@ -508,6 +505,7 @@ class SiswaPortalController extends Controller
             'id_siswa' => $siswa->id_siswa,
             'tanggal' => $tanggal->toDateString(),
             'kegiatan' => trim($data['kegiatan']),
+            'foto' => $this->simpanFotoJurnal($request, $siswa->id_siswa, null),
             'created_by' => $user->id_users,
             'updated_by' => $user->id_users,
         ]);
@@ -530,14 +528,20 @@ class SiswaPortalController extends Controller
 
         $data = $request->validate([
             'kegiatan' => ['required', 'string', 'min:5', 'max:5000'],
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+            'foto_hapus' => ['nullable', 'boolean'],
         ], [
             'kegiatan.required' => 'Kegiatan wajib diisi.',
             'kegiatan.min' => 'Kegiatan minimal 5 karakter.',
             'kegiatan.max' => 'Kegiatan maksimal 5000 karakter.',
+            'foto.image' => 'File harus berupa gambar.',
+            'foto.mimes' => 'Foto harus berformat JPG, PNG, atau WebP.',
+            'foto.max' => 'Ukuran foto maksimal 3 MB.',
         ]);
 
         $jurnal->update([
             'kegiatan' => trim($data['kegiatan']),
+            'foto' => $this->simpanFotoJurnal($request, $siswa->id_siswa, $jurnal->foto),
             'updated_by' => $user->id_users,
         ]);
 
@@ -560,6 +564,7 @@ class SiswaPortalController extends Controller
 
         Carbon::setLocale('id');
         $tanggal = Carbon::parse($jurnal->tanggal);
+        $this->hapusFotoJurnal($jurnal->foto);
         $jurnal->delete();
 
         return response()->json([
@@ -567,6 +572,39 @@ class SiswaPortalController extends Controller
             'message' => 'Jurnal berhasil dihapus.',
             'baris' => $this->formatJurnalSiswa($tanggal, null),
         ]);
+    }
+
+    private function simpanFotoJurnal(Request $request, int $idSiswa, ?string $fotoLama): ?string
+    {
+        $folder = public_path('foto-jurnal');
+        if ($request->boolean('foto_hapus')) {
+            $this->hapusFotoJurnal($fotoLama);
+            return null;
+        }
+        if (! $request->hasFile('foto')) {
+            return $fotoLama;
+        }
+        if (! is_dir($folder)) {
+            mkdir($folder, 0755, true);
+        }
+
+        $ekstensi = strtolower($request->file('foto')->getClientOriginalExtension());
+        $namaFile = 'jurnal-' . $idSiswa . '-' . Str::random(10) . '.' . $ekstensi;
+        $request->file('foto')->move($folder, $namaFile);
+        $this->hapusFotoJurnal($fotoLama);
+
+        return $namaFile;
+    }
+
+    private function hapusFotoJurnal(?string $namaFile): void
+    {
+        if (! $namaFile) {
+            return;
+        }
+        $path = public_path('foto-jurnal' . DIRECTORY_SEPARATOR . $namaFile);
+        if (is_file($path)) {
+            @unlink($path);
+        }
     }
 
     private function formatJurnalSiswa(Carbon $tanggal, ?Jurnal $jurnal): array
@@ -579,6 +617,8 @@ class SiswaPortalController extends Controller
             'tanggal_pendek' => $tanggal->translatedFormat('d M'),
             'tanggal_lengkap' => $tanggal->translatedFormat('l, d F Y'),
             'kegiatan' => $jurnal?->kegiatan,
+            'foto' => $jurnal?->foto ? asset('foto-jurnal/' . $jurnal->foto) : null,
+            'ada_foto' => (bool) $jurnal?->foto,
             'catatan_pembimbing' => $jurnal?->catatan_pembimbing,
             'ada_catatan' => (bool) $jurnal?->catatan_pembimbing,
         ];

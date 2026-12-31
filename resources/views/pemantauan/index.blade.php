@@ -115,21 +115,13 @@
 
     <div class="card p-card pane" id="pane-jurnal">
         <h3><i class="ti ti-notebook" style="color:#1d438f;"></i> Jurnal Siswa</h3>
-        <p class="p-sub">Baca kegiatan harian siswa dan beri catatan — {{ $bulanLabel }}</p>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th style="width:100px;">Tanggal</th>
-                        <th style="width:170px;">Siswa</th>
-                        <th>Kegiatan</th>
-                        <th style="width:190px;">Catatan pembimbing</th>
-                        <th style="width:130px;">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody id="tbodyJurnal"></tbody>
-            </table>
-        </div>
+        <p class="p-sub">Lihat kegiatan dan foto yang diunggah siswa, lalu beri catatan — {{ $bulanLabel }}</p>
+        @include('partials.jurnal-pemantauan', [
+            'dataJurnal' => $jurnal,
+            'bulan' => $bulan,
+            'routeIndex' => route('pemantauan.index', ['tab' => 'jurnal', 'q' => $q]),
+            'routeCatatan' => route('pemantauan.jurnal.catatan', ['jurnal' => '__ID__']),
+        ])
     </div>
 
     <div class="card p-card pane" id="pane-rekap">
@@ -187,25 +179,6 @@
         </div>
     </div>
 
-    <div class="p-modal" id="modalCatatan" aria-hidden="true">
-        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="judulCatatan">
-            <div class="modal-head">
-                <div>
-                    <h3 id="judulCatatan">Catatan Pembimbing</h3>
-                    <p id="subCatatan"></p>
-                </div>
-                <button type="button" class="modal-close" id="btnTutupCatatan" aria-label="Tutup"><i class="ti ti-x"></i></button>
-            </div>
-            <div class="field-group">
-                <label for="f_catatan">Catatan untuk siswa</label>
-                <textarea id="f_catatan" class="catatan-box" rows="5" maxlength="2000" placeholder="Tuliskan catatan atau masukan untuk jurnal ini..."></textarea>
-            </div>
-            <div class="form-actions">
-                <button type="button" class="btn btn-primary" id="btnSimpanCatatan"><i class="ti ti-device-floppy"></i> Simpan catatan</button>
-                <button type="button" class="btn btn-secondary" id="btnTutupCatatan2">Batal</button>
-            </div>
-        </div>
-    </div>
 @endsection
 
 @push('scripts')
@@ -215,8 +188,6 @@
             const routeUtama = '{{ route('pemantauan.index') }}';
             let dataAbsen = @json($absen);
             let dataIzin = @json($izin);
-            let dataJurnal = @json($jurnal);
-            let idCatatan = null;
             let idFoto = null;
 
             function aman(text) {
@@ -227,7 +198,6 @@
             function buka(el) { el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
             function tutup(el) { el.classList.remove('show'); el.setAttribute('aria-hidden', 'true'); }
             const modalFoto = document.getElementById('modalFoto');
-            const modalCatatan = document.getElementById('modalCatatan');
 
             function switchTab(tab, updateUrl) {
                 document.querySelectorAll('.p-tab').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === tab); });
@@ -280,21 +250,6 @@
                 }).join('') : '<tr><td colspan="6" class="empty">Belum ada pengajuan izin atau sakit.</td></tr>';
             }
 
-            function renderJurnal() {
-                const el = document.getElementById('tbodyJurnal');
-                el.innerHTML = dataJurnal.length ? dataJurnal.map(function (b) {
-                    return '<tr>' +
-                        '<td><strong>' + aman(b.tanggal_label) + '</strong></td>' +
-                        '<td><strong>' + aman(b.nama_siswa) + '</strong><br><small style="color:#64748b;">' + aman(b.nis) + '</small></td>' +
-                        '<td><div class="teks-keg" title="' + aman(b.kegiatan) + '">' + aman(b.kegiatan) + '</div></td>' +
-                        '<td>' + (b.catatan_pembimbing
-                            ? '<span class="teks-keg" title="' + aman(b.catatan_pembimbing) + '">' + aman(b.catatan_pembimbing) + '</span>'
-                            : '<span style="color:#94a3b8;font-size:12px;">Belum ada catatan</span>') + '</td>' +
-                        '<td><button type="button" class="btn-mini btn-lihat" data-aksi="catatan" data-id="' + b.id_jurnal + '"><i class="ti ti-pencil"></i> ' + (b.catatan_pembimbing ? 'Ubah catatan' : 'Beri catatan') + '</button></td>' +
-                        '</tr>';
-                }).join('') : '<tr><td colspan="5" class="empty">Belum ada jurnal pada bulan ini.</td></tr>';
-            }
-
             function bukaFoto(b) {
                 document.getElementById('judulFoto').textContent = 'Foto Absen — ' + b.nama_siswa;
                 document.getElementById('subFoto').textContent = b.tanggal_label + ' · ' + (b.nama_instansi || '-');
@@ -314,13 +269,8 @@
             document.getElementById('btnTutupFoto').addEventListener('click', function () { tutup(modalFoto); });
             document.getElementById('btnTutupFoto2').addEventListener('click', function () { tutup(modalFoto); });
             modalFoto.addEventListener('click', function (e) { if (e.target === modalFoto) tutup(modalFoto); });
-            document.getElementById('btnTutupCatatan').addEventListener('click', function () { tutup(modalCatatan); });
-            document.getElementById('btnTutupCatatan2').addEventListener('click', function () { tutup(modalCatatan); });
-            modalCatatan.addEventListener('click', function (e) { if (e.target === modalCatatan) tutup(modalCatatan); });
             document.addEventListener('keydown', function (e) {
-                if (e.key !== 'Escape') return;
-                if (modalCatatan.classList.contains('show')) tutup(modalCatatan);
-                else if (modalFoto.classList.contains('show')) tutup(modalFoto);
+                if (e.key === 'Escape' && modalFoto.classList.contains('show')) tutup(modalFoto);
             });
 
             document.getElementById('tbodyAbsen').addEventListener('click', function (e) {
@@ -367,50 +317,8 @@
                 }
             });
 
-            document.getElementById('tbodyJurnal').addEventListener('click', function (e) {
-                const btn = e.target.closest('[data-aksi="catatan"]');
-                if (!btn) return;
-                idCatatan = Number(btn.dataset.id);
-                const b = dataJurnal.find(function (x) { return x.id_jurnal === idCatatan; });
-                if (!b) return;
-                document.getElementById('subCatatan').textContent = b.tanggal_label + ' · ' + b.nama_siswa;
-                document.getElementById('f_catatan').value = b.catatan_pembimbing || '';
-                buka(modalCatatan);
-                document.getElementById('f_catatan').focus();
-            });
-
-            document.getElementById('btnSimpanCatatan').addEventListener('click', async function () {
-                if (!idCatatan) return;
-                const btn = this;
-                btn.disabled = true;
-                try {
-                    const res = await fetch(routeUtama + '/jurnal/' + idCatatan, {
-                        method: 'PATCH',
-                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ catatan_pembimbing: document.getElementById('f_catatan').value }),
-                    });
-                    const data = await res.json().catch(function () { return null; });
-                    if (!res.ok || !data || !data.success) {
-                        let pesan = (data && data.message) || 'Gagal menyimpan catatan.';
-                        if (data && data.errors) pesan = Object.values(data.errors).flat().join(' ');
-                        window.notifikasi(pesan, 'error');
-                        return;
-                    }
-                    const b = dataJurnal.find(function (x) { return x.id_jurnal === idCatatan; });
-                    if (b) b.catatan_pembimbing = data.catatan_pembimbing;
-                    renderJurnal();
-                    tutup(modalCatatan);
-                    window.notifikasi(data.message);
-                } catch (err) {
-                    window.notifikasi('Koneksi bermasalah.', 'error');
-                } finally {
-                    btn.disabled = false;
-                }
-            });
-
             renderAbsen();
             renderIzin();
-            renderJurnal();
             switchTab(@json($tab), false);
         })();
     </script>
