@@ -65,10 +65,12 @@
         .catatan-label { font-size: 13px; font-weight: 800; color: #1d438f; margin: 0 0 7px; }
         .blok-catatan { margin-bottom: 16px; }
         .foto-upload { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
-        .foto-preview { width: 150px; height: 108px; border: 1.5px dashed #c7d2fe; border-radius: 11px; background: #f8faff; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; color: #94a3b8; font-size: 12px; overflow: hidden; flex: 0 0 150px; }
+        .foto-preview { position: relative; width: 150px; height: 108px; border: 1.5px dashed #c7d2fe; border-radius: 11px; background: #f8faff; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; color: #94a3b8; font: 600 12px 'Plus Jakarta Sans', Arial, sans-serif; overflow: hidden; flex: 0 0 150px; }
         .foto-preview img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
-        .foto-preview.ada-gambar { cursor: zoom-in; border-style: solid; }
+        .foto-preview.ada-gambar { cursor: zoom-in; border-style: solid; border-color: #a7f3d0; }
         .foto-preview.ada-gambar:hover { border-color: #1d438f; }
+        .foto-preview .foto-zoom { position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px; border-radius: 50%; background: rgba(11,42,107,.8); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .foto-petunjuk { font-size: 11.5px; font-weight: 700; color: #059669; }
         .foto-lengkap { display: block; width: 100%; max-height: 66vh; object-fit: contain; border-radius: 12px; background: #f1f5ff; border: 1px solid #e3ecff; }
         .foto-keterangan { margin-top: 12px; background: #f4f8ff; border: 1px solid #e3ecff; border-radius: 10px; padding: 12px 14px; font-size: 13.5px; line-height: 1.55; color: #1e293b; white-space: pre-line; }
         .foto-keterangan strong { color: #0b2a6b; }
@@ -138,12 +140,13 @@
                 <div class="field-group" style="margin-bottom:16px;">
                     <label for="f_foto">Foto kegiatan <small>(JPG / PNG / WebP, maksimal 3 MB)</small></label>
                     <div class="foto-upload">
-                        <div class="foto-preview" id="fotoPreview">Belum ada foto</div>
+                        <button type="button" class="foto-preview" id="fotoPreview" aria-label="Lihat foto kegiatan">Belum ada foto</button>
                         <div class="foto-kontrol">
                             <label class="btn btn-secondary btn-sm" for="f_foto" style="cursor:pointer;"><i class="ti ti-camera"></i> Pilih foto</label>
                             <input type="file" id="f_foto" name="foto" accept="image/jpeg,image/png,image/webp" hidden>
                             <button type="button" class="btn btn-danger btn-sm" id="btnHapusFoto" hidden><i class="ti ti-trash"></i> Hapus foto</button>
                             <small id="fotoNama"></small>
+                            <span class="foto-petunjuk" id="fotoPetunjuk" hidden><i class="ti ti-zoom-in"></i> Klik foto untuk melihat ukuran penuh</span>
                         </div>
                     </div>
                 </div>
@@ -173,7 +176,6 @@
             <div class="foto-keterangan" id="keteranganFoto"></div>
             <div class="form-actions">
                 <a id="btnBukaFotoBaru" class="btn btn-secondary" href="#" target="_blank" rel="noopener"><i class="ti ti-external-link"></i> Buka ukuran penuh</a>
-                <button type="button" class="btn btn-secondary" id="btnFotoUbah"><i class="ti ti-pencil"></i> Ubah jurnal</button>
                 <button type="button" class="btn btn-primary" id="btnTutupFoto2">Tutup</button>
             </div>
         </div>
@@ -285,11 +287,13 @@
                 if (url) {
                     fotoPreview.classList.add('ada-gambar');
                     fotoPreview.title = 'Klik untuk melihat foto ukuran penuh';
-                    fotoPreview.innerHTML = '<img src="' + aman(url) + '" alt="Foto kegiatan">';
+                    fotoPreview.innerHTML = '<img src="' + aman(url) + '" alt="Foto kegiatan"><span class="foto-zoom"><i class="ti ti-zoom-in"></i></span>';
+                    document.getElementById('fotoPetunjuk').hidden = false;
                 } else {
                     fotoPreview.classList.remove('ada-gambar');
                     fotoPreview.removeAttribute('title');
                     fotoPreview.textContent = pesan || 'Belum ada foto';
+                    document.getElementById('fotoPetunjuk').hidden = true;
                 }
             }
 
@@ -302,8 +306,6 @@
                 gambar.alt = 'Foto kegiatan ' + (sub || tanggalLengkap(tanggal));
                 document.getElementById('linkFotoPenuh').href = url;
                 document.getElementById('btnBukaFotoBaru').href = url;
-                document.getElementById('btnFotoUbah').hidden = !tanggal;
-                document.getElementById('btnFotoUbah').dataset.tanggal = tanggal || '';
                 let teks = '';
                 if (kegiatan) teks += '<strong>Kegiatan:</strong><br>' + aman(kegiatan);
                 if (catatan) teks += (teks ? '<br><br>' : '') + '<strong>Catatan pembimbing:</strong><br>' + aman(catatan);
@@ -530,11 +532,6 @@
             document.getElementById('btnTutupFoto').addEventListener('click', function () { tutupModal(modalFoto); });
             document.getElementById('btnTutupFoto2').addEventListener('click', function () { tutupModal(modalFoto); });
             modalFoto.addEventListener('click', function (e) { if (e.target === modalFoto) tutupModal(modalFoto); });
-            document.getElementById('btnFotoUbah').addEventListener('click', function () {
-                const tgl = this.dataset.tanggal;
-                tutupModal(modalFoto);
-                if (tgl) bukaPopup(tgl);
-            });
             document.getElementById('btnTutupSebelumnya').addEventListener('click', function () { tutupModal(modalSebelumnya); });
             document.getElementById('btnTutupSebelumnya2').addEventListener('click', function () { tutupModal(modalSebelumnya); });
             modalSebelumnya.addEventListener('click', function (e) { if (e.target === modalSebelumnya) tutupModal(modalSebelumnya); });
